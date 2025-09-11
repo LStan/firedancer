@@ -2,6 +2,7 @@
 #define HEADER_fd_src_discof_restore_utils_fd_ssctrl_h
 
 #include "../../../util/net/fd_net_headers.h"
+#include "fd_sshttp.h"
 
 /* The snapshot tiles have a somewhat involved state machine, which is
    controlled by snapct.  Imagine first the following sequence:
@@ -73,8 +74,9 @@
 /* Sent by snapct to tell snapld whether to load a local file or
    download from a particular external peer. */
 typedef struct fd_ssctrl_init {
-  int           file;
-  fd_ip4_port_t addr;
+  int               file;
+  fd_ip4_port_t     addr;
+  fd_sspeer_meta_t  meta;
 } fd_ssctrl_init_t;
 
 /* Sent by snapld to tell snapct metadata about a downloaded snapshot. */

@@ -35,8 +35,9 @@
 /* FIXME: Properly set and track sequence numbers for repeated pings. */
 
 struct fd_ssping_peer {
-  ulong         refcnt;
-  fd_ip4_port_t addr;
+  ulong                    refcnt;
+  fd_ip4_port_t            addr;
+  fd_sspeer_meta_t const * meta;
 
   struct {
     ulong next;
@@ -219,17 +220,19 @@ fd_ssping_get_sockfd( fd_ssping_t const * ssping ) {
 }
 
 void
-fd_ssping_add( fd_ssping_t * ssping,
-               fd_ip4_port_t addr ) {
+fd_ssping_add( fd_ssping_t *            ssping,
+               fd_ip4_port_t            addr,
+               fd_sspeer_meta_t const * meta ) {
   fd_ssping_peer_t * peer = peer_map_ele_query( ssping->map, &addr, NULL, ssping->pool );
   if( FD_LIKELY( !peer ) ) {
     if( FD_UNLIKELY( !peer_pool_free( ssping->pool ) ) ) return;
     peer = peer_pool_ele_acquire( ssping->pool );
     FD_TEST( peer );
     memset( peer, 0, sizeof(fd_ssping_peer_t) );
-    peer->refcnt        = 0UL;
-    peer->state         = PEER_STATE_UNPINGED;
-    peer->addr          = addr;
+    peer->refcnt = 0UL;
+    peer->state  = PEER_STATE_UNPINGED;
+    peer->addr   = addr;
+    peer->meta   = meta;
     peer->latency_nanos = ULONG_MAX;
     peer_map_ele_insert( ssping->map, peer, ssping->pool );
     deadline_list_ele_push_tail( ssping->unpinged, peer, ssping->pool );
@@ -322,7 +325,7 @@ recv_pings( fd_ssping_t * ssping,
 
     FD_LOG_INFO(( "pinged " FD_IP4_ADDR_FMT ":%hu in %lu nanos",
                   FD_IP4_ADDR_FMT_ARGS( peer->addr.addr ), peer->addr.port, peer->latency_nanos ));
-    ssping->on_ping_cb( ssping->cb_arg, peer->addr, peer->latency_nanos );
+    ssping->on_ping_cb( ssping->cb_arg, peer->addr, peer->meta, peer->latency_nanos );
   }
 }
 

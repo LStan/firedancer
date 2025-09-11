@@ -63,6 +63,12 @@ typedef struct fd_snapct_gossip_ci_entry fd_snapct_gossip_ci_entry_t;
 #define MAP_KEY_HASH(key,seed) (seed^fd_ulong_load_8( (key)->uc ))
 #include "../../util/tmpl/fd_map_chain.c"
 
+struct fd_snapct_http_peer {
+  fd_sspeer_meta_t meta;
+  fd_ip4_port_t    addr;
+};
+typedef struct fd_snapct_http_peer fd_snapct_http_peer_t;
+
 struct fd_snapct_tile {
   fd_ssping_t *          ssping;
   fd_http_resolver_t *   ssresolver;
@@ -73,7 +79,10 @@ struct fd_snapct_tile {
   long  deadline_nanos;
   int   flush_ack;
 
-  fd_ip4_port_t addr;
+  struct {
+    fd_ip4_port_t            addr;
+    fd_sspeer_meta_t const * meta;
+  } peer;
 
   struct {
     char  full_snapshot_path[ PATH_MAX ];
@@ -114,6 +123,9 @@ struct fd_snapct_tile {
     uint max_full_snapshots_to_keep;
     uint max_incremental_snapshots_to_keep;
     int  gossip_peers_enabled;
+
+    ulong                 peers_cnt;
+    fd_snapct_http_peer_t peers[ FD_TOPO_SNAPRD_HTTP_PEERS_MAX ];
   } config;
 
   struct {
@@ -262,23 +274,25 @@ predict_incremental( fd_snapct_tile_t * ctx ) {
 }
 
 static void
-on_resolve( void *              _ctx,
-            fd_ip4_port_t       addr,
-            fd_ssinfo_t const * ssinfo ) {
+on_resolve( void *                   _ctx,
+            fd_ip4_port_t            addr,
+            fd_sspeer_meta_t const * meta,
+            fd_ssinfo_t const *      ssinfo ) {
   fd_snapct_tile_t * ctx = (fd_snapct_tile_t *)_ctx;
 
-  fd_sspeer_selector_add( ctx->selector, addr, ULONG_MAX, ssinfo );
+  fd_sspeer_selector_add( ctx->selector, addr, meta, ULONG_MAX, ssinfo );
   fd_sspeer_selector_process_cluster_slot( ctx->selector, ssinfo->full.slot, ssinfo->incremental.slot );
   predict_incremental( ctx );
 }
 
 static void
-on_ping( void *        _ctx,
-         fd_ip4_port_t addr,
-         ulong         latency ) {
+on_ping( void *                   _ctx,
+         fd_ip4_port_t            addr,
+         fd_sspeer_meta_t const * meta,
+         ulong                    latency ) {
   fd_snapct_tile_t * ctx = (fd_snapct_tile_t *)_ctx;
 
-  fd_sspeer_selector_add( ctx->selector, addr, latency, NULL );
+  fd_sspeer_selector_add( ctx->selector, addr, meta, latency, NULL );
   predict_incremental( ctx );
 }
 
@@ -298,7 +312,7 @@ on_snapshot_hash( fd_snapct_tile_t *                 ctx,
   fd_ssinfo_t ssinfo = { .full = { .slot = msg->snapshot_hashes.full->slot },
                         .incremental = { .slot = incr_slot, .base_slot = full_slot } };
 
-  fd_sspeer_selector_add( ctx->selector, addr, ULONG_MAX, &ssinfo );
+  fd_sspeer_selector_add( ctx->selector, addr, NULL, ULONG_MAX, &ssinfo );
   fd_sspeer_selector_process_cluster_slot( ctx->selector, full_slot, incr_slot );
   predict_incremental( ctx );
 }
@@ -400,7 +414,13 @@ init_load( fd_snapct_tile_t *  ctx,
            int file ) {
   fd_ssctrl_init_t * out = fd_chunk_to_laddr( ctx->out_ld.mem, ctx->out_ld.chunk );
   out->file = file;
-  if( !file ) out->addr = ctx->addr;
+  if( !file ) {
+    out->addr = ctx->peer.addr;
+    fd_memcpy( out->meta.hostname, ctx->peer.meta->hostname, ctx->peer.meta->hostname_len );
+    out->meta.hostname_len = ctx->peer.meta->hostname_len;
+    out->meta.is_https     = ctx->peer.meta->is_https;
+
+  }
   fd_stem_publish( stem, ctx->out_ld.idx, full ? FD_SNAPSHOT_MSG_CTRL_INIT_FULL : FD_SNAPSHOT_MSG_CTRL_INIT_INCR, ctx->out_ld.chunk, sizeof(fd_ssctrl_init_t), 0UL, 0UL, 0UL );
   ctx->out_ld.chunk = fd_dcache_compact_next( ctx->out_ld.chunk, sizeof(fd_ssctrl_init_t), ctx->out_ld.chunk0, ctx->out_ld.wmark );
 
@@ -431,8 +451,10 @@ after_credit( fd_snapct_tile_t *  ctx,
               int *               charge_busy FD_PARAM_UNUSED ) {
   long now = fd_log_wallclock();
 
+  FD_LOG_WARNING(("after credit before" ));
   fd_ssping_advance( ctx->ssping, now, ctx->selector );
   fd_http_resolver_advance( ctx->ssresolver, now, ctx->selector );
+  FD_LOG_WARNING(("after credit after" ));
 
   /* send an expected slot message as the predicted incremental
      could have changed as a result of the pinger, resolver, or from
@@ -530,7 +552,8 @@ after_credit( fd_snapct_tile_t *  ctx,
         }
 
         FD_LOG_NOTICE(( "downloading full snapshot from http://" FD_IP4_ADDR_FMT ":%hu/snapshot.tar.bz2", FD_IP4_ADDR_FMT_ARGS( best.addr.addr ), best.addr.port ));
-        ctx->addr                            = best.addr;
+        ctx->peer.addr                       = best.addr;
+        ctx->peer.meta                       = best.meta;
         ctx->state                           = FD_SNAPCT_STATE_READING_FULL_HTTP;
         ctx->predicted_incremental.full_slot = best.ssinfo.full.slot;
         init_load( ctx, stem, 1, 0 );
@@ -548,7 +571,8 @@ after_credit( fd_snapct_tile_t *  ctx,
         break;
       }
 
-      ctx->addr = best.addr;
+      ctx->peer.addr = best.addr;
+      ctx->peer.meta = best.meta;
       FD_LOG_NOTICE(( "downloading incremental snapshot from http://" FD_IP4_ADDR_FMT ":%hu/incremental-snapshot.tar.bz2", FD_IP4_ADDR_FMT_ARGS( best.addr.addr ), best.addr.port ));
       ctx->state = FD_SNAPCT_STATE_READING_INCREMENTAL_HTTP;
       init_load( ctx, stem, 0, 0 );
@@ -584,9 +608,9 @@ after_credit( fd_snapct_tile_t *  ctx,
         ctx->flush_ack = 0;
         ctx->state = FD_SNAPCT_STATE_FLUSHING_INCREMENTAL_HTTP_RESET;
         FD_LOG_WARNING(( "error downloading snapshot from http://" FD_IP4_ADDR_FMT ":%hu/incremental-snapshot.tar.bz2",
-                         FD_IP4_ADDR_FMT_ARGS( ctx->addr.addr ), ctx->addr.port ));
-        fd_ssping_invalidate( ctx->ssping, ctx->addr, fd_log_wallclock() );
-        fd_sspeer_selector_remove( ctx->selector, ctx->addr );
+                         FD_IP4_ADDR_FMT_ARGS( ctx->peer.addr.addr ), ctx->peer.addr.port ));
+        fd_ssping_invalidate( ctx->ssping, ctx->peer.addr, fd_log_wallclock() );
+        fd_sspeer_selector_remove( ctx->selector, ctx->peer.addr );
         break;
       }
 
@@ -637,9 +661,9 @@ after_credit( fd_snapct_tile_t *  ctx,
         ctx->flush_ack = 0;
         ctx->state = FD_SNAPCT_STATE_FLUSHING_FULL_HTTP_RESET;
         FD_LOG_WARNING(( "error downloading snapshot from http://" FD_IP4_ADDR_FMT ":%hu/snapshot.tar.bz2",
-                         FD_IP4_ADDR_FMT_ARGS( ctx->addr.addr ), ctx->addr.port ));
-        fd_ssping_invalidate( ctx->ssping, ctx->addr, fd_log_wallclock() );
-        fd_sspeer_selector_remove( ctx->selector, ctx->addr );
+                         FD_IP4_ADDR_FMT_ARGS( ctx->peer.addr.addr ), ctx->peer.addr.port ));
+        fd_ssping_invalidate( ctx->ssping, ctx->peer.addr, fd_log_wallclock() );
+        fd_sspeer_selector_remove( ctx->selector, ctx->peer.addr );
         break;
       }
 
@@ -667,8 +691,9 @@ after_credit( fd_snapct_tile_t *  ctx,
         send_expected_slot( ctx, stem, best.ssinfo.incremental.slot );
       }
 
-      ctx->addr = best.addr;
-      FD_LOG_NOTICE(( "downloading incremental snapshot from http://" FD_IP4_ADDR_FMT ":%hu/incremental-snapshot.tar.bz2", FD_IP4_ADDR_FMT_ARGS( ctx->addr.addr ), ctx->addr.port ));
+      ctx->peer.addr = best.addr;
+      ctx->peer.meta = best.meta;
+      FD_LOG_NOTICE(( "downloading incremental snapshot from http://" FD_IP4_ADDR_FMT ":%hu/incremental-snapshot.tar.bz2", FD_IP4_ADDR_FMT_ARGS( ctx->peer.addr.addr ), ctx->peer.addr.port ));
       ctx->state = FD_SNAPCT_STATE_READING_INCREMENTAL_HTTP;
       init_load( ctx, stem, 0, 0 );
       break;
@@ -748,9 +773,9 @@ after_credit( fd_snapct_tile_t *  ctx,
         ctx->flush_ack = 0;
         ctx->state = FD_SNAPCT_STATE_FLUSHING_FULL_HTTP_RESET;
         FD_LOG_WARNING(( "error downloading snapshot from http://" FD_IP4_ADDR_FMT ":%hu/snapshot.tar.bz2",
-                         FD_IP4_ADDR_FMT_ARGS( ctx->addr.addr ), ctx->addr.port ));
-        fd_ssping_invalidate( ctx->ssping, ctx->addr, fd_log_wallclock() );
-        fd_sspeer_selector_remove( ctx->selector, ctx->addr );
+                         FD_IP4_ADDR_FMT_ARGS( ctx->peer.addr.addr ), ctx->peer.addr.port ));
+        fd_ssping_invalidate( ctx->ssping, ctx->peer.addr, fd_log_wallclock() );
+        fd_sspeer_selector_remove( ctx->selector, ctx->peer.addr );
         break;
       }
       if( FD_UNLIKELY( ctx->metrics.full.bytes_total!=0UL && ctx->metrics.full.bytes_read==ctx->metrics.full.bytes_total ) ) {
@@ -769,9 +794,9 @@ after_credit( fd_snapct_tile_t *  ctx,
         ctx->flush_ack = 0;
         ctx->state = FD_SNAPCT_STATE_FLUSHING_INCREMENTAL_HTTP_RESET;
         FD_LOG_WARNING(( "error downloading snapshot from http://" FD_IP4_ADDR_FMT ":%hu/incremental-snapshot.tar.bz2",
-                         FD_IP4_ADDR_FMT_ARGS( ctx->addr.addr ), ctx->addr.port ));
-        fd_ssping_invalidate( ctx->ssping, ctx->addr, fd_log_wallclock() );
-        fd_sspeer_selector_remove( ctx->selector, ctx->addr );
+                         FD_IP4_ADDR_FMT_ARGS( ctx->peer.addr.addr ), ctx->peer.addr.port ));
+        fd_ssping_invalidate( ctx->ssping, ctx->peer.addr, fd_log_wallclock() );
+        fd_sspeer_selector_remove( ctx->selector, ctx->peer.addr );
         break;
       }
       if ( FD_UNLIKELY( ctx->metrics.incremental.bytes_total!=0UL && ctx->metrics.incremental.bytes_read==ctx->metrics.incremental.bytes_total ) ) {
@@ -825,7 +850,7 @@ gossip_frag( fd_snapct_tile_t *  ctx,
             int removed = fd_ssping_remove( ctx->ssping, cur_addr );
             if( FD_LIKELY( removed ) ) fd_sspeer_selector_remove( ctx->selector, cur_addr );
           }
-          if( FD_LIKELY( !!new_addr.l ) ) fd_ssping_add( ctx->ssping, new_addr );
+          if( FD_LIKELY( !!new_addr.l ) ) fd_ssping_add( ctx->ssping, new_addr, NULL );
         }
       }
       break;
@@ -891,7 +916,7 @@ snapld_frag( fd_snapct_tile_t *  ctx,
 
     if( FD_LIKELY( !!ctx->out_gui.mem ) ) {
       char snapshot_path[ PATH_MAX+30UL ]; /* 30 is fd_cstr_nlen( "https://255.255.255.255:65536/", ULONG_MAX ) */
-      FD_TEST( fd_cstr_printf_check( snapshot_path, sizeof(snapshot_path), NULL, "http://" FD_IP4_ADDR_FMT ":%hu/%s", FD_IP4_ADDR_FMT_ARGS( ctx->addr.addr ), fd_ushort_bswap( ctx->addr.port ), meta->name ) );
+      FD_TEST( fd_cstr_printf_check( snapshot_path, sizeof(snapshot_path), NULL, "http://" FD_IP4_ADDR_FMT ":%hu/%s", FD_IP4_ADDR_FMT_ARGS( ctx->peer.addr.addr ), fd_ushort_bswap( ctx->peer.addr.port ), meta->name ) );
       snapshot_path_gui_publish( ctx, stem, snapshot_path, full );
     }
 
@@ -947,6 +972,8 @@ snapld_frag( fd_snapct_tile_t *  ctx,
 
   if( full ) ctx->metrics.full.bytes_read        += sz;
   else       ctx->metrics.incremental.bytes_read += sz;
+
+  
 
   if( !file && -1!=ctx->local_out.dir_fd ) {
     uchar const * data = fd_chunk_to_laddr_const( ctx->snapld_in.mem, chunk );
@@ -1065,13 +1092,19 @@ privileged_init( fd_topo_t *      topo,
   void * scratch = fd_topo_obj_laddr( topo, tile->tile_obj_id );
 
   FD_SCRATCH_ALLOC_INIT( l, scratch );
-  fd_snapct_tile_t * ctx     = FD_SCRATCH_ALLOC_APPEND( l, alignof(fd_snapct_tile_t),  sizeof(fd_snapct_tile_t) );
-  void *             _ssping = FD_SCRATCH_ALLOC_APPEND( l, fd_ssping_align(),          fd_ssping_footprint( TOTAL_PEERS_MAX ) );
+  fd_snapct_tile_t * ctx         = FD_SCRATCH_ALLOC_APPEND( l, alignof(fd_snapct_tile_t),  sizeof(fd_snapct_tile_t) );
+  void *             _ssping     = FD_SCRATCH_ALLOC_APPEND( l, fd_ssping_align(),          fd_ssping_footprint( TOTAL_PEERS_MAX ) );
+                                   FD_SCRATCH_ALLOC_APPEND( l, alignof(fd_snapct_gossip_ci_entry_t), sizeof(fd_snapct_gossip_ci_entry_t) * GOSSIP_PEERS_MAX );
+                                   FD_SCRATCH_ALLOC_APPEND( l, gossip_ci_map_align(),                gossip_ci_map_footprint( gossip_ci_map_chain_cnt_est( GOSSIP_PEERS_MAX ) ) );
+  void *             _ssresolver = FD_SCRATCH_ALLOC_APPEND( l, fd_http_resolver_align(),             fd_http_resolver_footprint( SERVER_PEERS_MAX ) );
 
   fd_memset( &ctx->metrics, 0, sizeof(ctx->metrics) );
 
   ctx->ssping = fd_ssping_join( fd_ssping_new( _ssping, TOTAL_PEERS_MAX, 1UL, on_ping, ctx ) );
   FD_TEST( ctx->ssping );
+
+  ctx->ssresolver = fd_http_resolver_join( fd_http_resolver_new( _ssresolver, SERVER_PEERS_MAX, ctx->config.incremental_snapshot_fetch, on_resolve, ctx ) );
+  FD_TEST( ctx->ssresolver );
 
   /* By default, the snapct tile selects peers and its initial state is
      WAITING_FOR_PEERS. */
@@ -1176,6 +1209,7 @@ out1( fd_topo_t const *      topo,
 static void
 unprivileged_init( fd_topo_t *      topo,
                    fd_topo_tile_t * tile ) {
+  FD_LOG_WARNING(("unprivileged_init for snapct tile"));
   void * scratch = fd_topo_obj_laddr( topo, tile->tile_obj_id );
 
   FD_SCRATCH_ALLOC_INIT( l, scratch );
@@ -1183,7 +1217,7 @@ unprivileged_init( fd_topo_t *      topo,
                             FD_SCRATCH_ALLOC_APPEND( l, fd_ssping_align(),                    fd_ssping_footprint( TOTAL_PEERS_MAX ) );
   void * _ci_table        = FD_SCRATCH_ALLOC_APPEND( l, alignof(fd_snapct_gossip_ci_entry_t), sizeof(fd_snapct_gossip_ci_entry_t) * GOSSIP_PEERS_MAX );
   void * _ci_map          = FD_SCRATCH_ALLOC_APPEND( l, gossip_ci_map_align(),                gossip_ci_map_footprint( gossip_ci_map_chain_cnt_est( GOSSIP_PEERS_MAX ) ) );
-  void * _ssresolver      = FD_SCRATCH_ALLOC_APPEND( l, fd_http_resolver_align(),             fd_http_resolver_footprint( SERVER_PEERS_MAX ) );
+                            FD_SCRATCH_ALLOC_APPEND( l, fd_http_resolver_align(),             fd_http_resolver_footprint( SERVER_PEERS_MAX ) );
   void * _selector        = FD_SCRATCH_ALLOC_APPEND( l, fd_sspeer_selector_align(),           fd_sspeer_selector_footprint( TOTAL_PEERS_MAX ) );
 
   ctx->malformed = 0;
@@ -1233,8 +1267,14 @@ unprivileged_init( fd_topo_t *      topo,
   }
   FD_TEST( has_snapld_dc && has_snapin_rd );
 
-  ctx->ssresolver = fd_http_resolver_join( fd_http_resolver_new( _ssresolver, SERVER_PEERS_MAX, ctx->config.incremental_snapshot_fetch, on_resolve, ctx ) );
-  FD_TEST( ctx->ssresolver );
+  ctx->config.peers_cnt = tile->snapct.http.peers_cnt;
+  for( ulong i=0UL; i<tile->snapct.http.peers_cnt; i++ ) {
+    ctx->config.peers[ i ].addr      = tile->snapct.http.peers[ i ].addr;
+    ctx->config.peers[ i ].addr.port = fd_ushort_bswap( ctx->config.peers[ i ].addr.port ); /* TODO: should be fixed in a future PR */
+    fd_memcpy( ctx->config.peers[ i ].meta.hostname, tile->snapct.http.peers[ i ].hostname, 256UL );
+    ctx->config.peers[ i ].meta.hostname_len = strnlen( tile->snapct.http.peers[ i ].hostname, 256UL );
+    ctx->config.peers[ i ].meta.is_https     = tile->snapct.http.peers[ i ].is_https;
+  }
 
   if( FD_UNLIKELY( tile->out_cnt<2UL || tile->out_cnt>3UL ) ) FD_LOG_ERR(( "tile `" NAME "` has %lu outs, expected 2-3", tile->out_cnt ));
   ctx->out_ld  = out1( topo, tile, "snapct_ld"   );
@@ -1242,9 +1282,9 @@ unprivileged_init( fd_topo_t *      topo,
   ctx->out_rp  = out1( topo, tile, "snapct_repr" );
 
   for( ulong i=0UL; i<tile->snapct.http.peers_cnt; i++ ) {
-    tile->snapct.http.peers[ i ].port = fd_ushort_bswap( tile->snapct.http.peers[ i ].port ); /* TODO: should be fixed in a future PR */
-    fd_ssping_add( ctx->ssping, tile->snapct.http.peers[ i ] );
-    fd_http_resolver_add( ctx->ssresolver, tile->snapct.http.peers[ i ] );
+    tile->snapct.http.peers[ i ].addr.port = fd_ushort_bswap( tile->snapct.http.peers[ i ].addr.port ); /* TODO: should be fixed in a future PR */
+    fd_ssping_add( ctx->ssping, tile->snapct.http.peers[ i ].addr, &ctx->config.peers[ i ].meta );
+    fd_http_resolver_add( ctx->ssresolver, tile->snapct.http.peers[ i ].addr, &ctx->config.peers[ i ].meta );
   }
 
   ctx->predicted_incremental.full_slot = ULONG_MAX;
@@ -1252,6 +1292,7 @@ unprivileged_init( fd_topo_t *      topo,
   ctx->predicted_incremental.dirty     = 0;
 
   ctx->gossip.saturated            = 0;
+  FD_LOG_WARNING(("snapct tile unprivileged_init complete"));
 }
 
 /* after_credit can result in as many as 5 stem publishes in some code

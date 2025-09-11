@@ -32,6 +32,10 @@ typedef struct fd_snapld_tile {
   int local_full_fd;
   int local_incr_fd;
 
+  struct {
+    fd_sspeer_meta_t meta;
+  } peer;
+
   fd_sshttp_t * sshttp;
 
   struct {
@@ -67,6 +71,10 @@ privileged_init( fd_topo_t *      topo,
   void * scratch = fd_topo_obj_laddr( topo, tile->tile_obj_id );
   FD_SCRATCH_ALLOC_INIT( l, scratch );
   fd_snapld_tile_t * ctx = FD_SCRATCH_ALLOC_APPEND( l, alignof(fd_snapld_tile_t), sizeof(fd_snapld_tile_t) );
+  void * _sshttp         = FD_SCRATCH_ALLOC_APPEND( l, fd_sshttp_align(),          fd_sshttp_footprint()    );
+
+  ctx->sshttp = fd_sshttp_join( fd_sshttp_new( _sshttp ) );
+  FD_TEST( ctx->sshttp );
 
   ulong full_slot = ULONG_MAX;
   ulong incr_slot = ULONG_MAX;
@@ -131,14 +139,11 @@ unprivileged_init( fd_topo_t *      topo,
   void * scratch = fd_topo_obj_laddr( topo, tile->tile_obj_id );
   FD_SCRATCH_ALLOC_INIT( l, scratch );
   fd_snapld_tile_t * ctx  = FD_SCRATCH_ALLOC_APPEND( l, alignof(fd_snapld_tile_t),  sizeof(fd_snapld_tile_t) );
-  void * _sshttp          = FD_SCRATCH_ALLOC_APPEND( l, fd_sshttp_align(),          fd_sshttp_footprint()    );
+                            FD_SCRATCH_ALLOC_APPEND( l, fd_sshttp_align(),          fd_sshttp_footprint()    );
 
   fd_memcpy( ctx->config.path, tile->snapld.snapshots_path, PATH_MAX );
 
   ctx->state = FD_SNAPSHOT_STATE_IDLE;
-
-  ctx->sshttp = fd_sshttp_join( fd_sshttp_new( _sshttp ) );
-  FD_TEST( ctx->sshttp );
 
   FD_TEST( tile->in_cnt==1UL );
   fd_topo_link_t const * in_link = &topo->links[ tile->in_link_id[ 0 ] ];
@@ -255,12 +260,13 @@ returnable_frag( fd_snapld_tile_t *  ctx,
       ctx->load_file = msg->file;
       ctx->state = FD_SNAPSHOT_STATE_PROCESSING;
       ctx->sent_meta = 0;
+      ctx->peer.meta = msg->meta;
       if( ctx->load_file ) {
         if( FD_UNLIKELY( 0!=lseek( ctx->load_full ? ctx->local_full_fd : ctx->local_incr_fd, 0, SEEK_SET ) ) )
           FD_LOG_ERR(( "lseek(0) failed (%i-%s)", errno, fd_io_strerror( errno ) ));
       } else {
-        if( ctx->load_full ) fd_sshttp_init( ctx->sshttp, msg->addr, "/snapshot.tar.bz2", 17UL, fd_log_wallclock() );
-        else                 fd_sshttp_init( ctx->sshttp, msg->addr, "/incremental-snapshot.tar.bz2", 29UL, fd_log_wallclock() );
+        if( ctx->load_full ) fd_sshttp_init( ctx->sshttp, msg->addr, &ctx->peer.meta, "/snapshot.tar.bz2", 17UL, fd_log_wallclock() );
+        else                 fd_sshttp_init( ctx->sshttp, msg->addr, &ctx->peer.meta, "/incremental-snapshot.tar.bz2", 29UL, fd_log_wallclock() );
       }
       break;
     }
