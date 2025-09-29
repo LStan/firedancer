@@ -1,0 +1,394 @@
+/*
+
+The simulate command spawns a smaller topology for simulating the behavior given blockstore states.
+
+The smaller topology is:
+
+     blockstore_replay from feccap
+            via shred_out                 replay_exec       exec_writer
+   simulate-------------->replay------------->exec------------->writer
+     ^                    |^ | |                                   ^
+     |____________________|| | |___________________________________|
+          replay_out       | |
+                           | |------------------------------>no consumer
+    no producer-------------  stake_out, send_out, poh_out
+                store_replay
+*/
+
+#define _GNU_SOURCE
+#include "../../firedancer/topology.h"
+#include "../../shared/commands/configure/configure.h"
+#include "../../shared/commands/run/run.h"       /* initialize_workspaces */
+#include "../../shared/commands/watch/watch.h"
+#include "../../shared/fd_config.h"              /* config_t */
+#include "../../platform/fd_sys_util.h"
+#include "../../../disco/tiles.h"
+#include "../../../disco/topo/fd_topob.h"
+#include "../../../disco/metrics/fd_metrics.h"
+#include "../../../util/pod/fd_pod_format.h"
+#include "../../../discof/replay/fd_replay_tile.h"
+#include "../../../discof/restore/utils/fd_ssctrl.h"
+#include "../../../discof/restore/utils/fd_ssmsg.h"
+#include "../../../discof/replay/fd_exec.h"
+#include "../../../discof/tower/fd_tower_tile.h"
+#include "../../../ballet/lthash/fd_lthash.h"
+#include "../../../flamenco/runtime/context/fd_capture_ctx.h"
+#include "../../../disco/pack/fd_pack_cost.h"
+#include "../../../flamenco/progcache/fd_progcache_admin.h"
+
+#include "../main.h"
+
+#include <errno.h>
+#include <unistd.h>
+#include <fcntl.h>
+
+extern fd_topo_obj_callbacks_t * CALLBACKS[];
+fd_topo_run_tile_t fdctl_tile_run( fd_topo_tile_t const * tile );
+
+static void
+simulate_topo( config_t * config ) {
+
+  config->development.sandbox  = 0;
+  config->development.no_clone = 1;
+
+  ulong exec_tile_cnt   = config->firedancer.layout.exec_tile_count;
+
+  int disable_snap_loader = 1;  /* Always disable snapshot loading for simulate */
+  int solcap_enabled = strlen( config->capture.solcap_capture )>0;
+
+  fd_topo_t * topo              = { fd_topob_new( &config->topo, config->name ) };
+  topo->max_page_size           = fd_cstr_to_shmem_page_sz( config->hugetlbfs.max_page_size );
+  topo->gigantic_page_threshold = config->hugetlbfs.gigantic_page_threshold_mib << 20;
+
+  ulong cpu_idx = 0;
+
+  fd_topob_wksp( topo, "metric_in" );
+
+  /********************************************************************/
+  /* Add the simulate tile to topo                                    */
+  /********************************************************************/
+  fd_topob_wksp( topo, "sim" );
+  fd_topo_tile_t * simulate_tile = fd_topob_tile( topo, "sim", "sim", "metric_in", cpu_idx++, 0, 0 );
+
+  /********************************************************************/
+  /* Add the replay tile to topo                                      */
+  /********************************************************************/
+  fd_topob_wksp( topo, "replay" );
+  fd_topo_tile_t * replay_tile = fd_topob_tile( topo, "replay", "replay", "metric_in", cpu_idx++, 0, 0 );
+
+    /* specified by [tiles.replay] */
+
+    fd_topob_wksp( topo, "funk" );
+    fd_topo_obj_t * funk_obj = setup_topo_funk( topo, "funk",
+        config->firedancer.funk.max_account_records,
+        config->firedancer.funk.max_database_transactions,
+        config->firedancer.funk.heap_size_gib );
+    fd_topob_tile_uses( topo, replay_tile, funk_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+
+    fd_topob_wksp( topo, "progcache" );
+    fd_topo_obj_t * progcache_obj = setup_topo_progcache( topo, "progcache",
+        fd_progcache_est_rec_max( config->firedancer.runtime.program_cache.heap_size_mib<<20,
+                                  config->firedancer.runtime.program_cache.mean_cache_entry_size ),
+        config->firedancer.funk.max_database_transactions,
+        config->firedancer.runtime.program_cache.heap_size_mib<<20 );
+    fd_topob_tile_uses( topo, replay_tile, progcache_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+
+  /********************************************************************/
+  /* Add the executor tiles to topo                                   */
+  /********************************************************************/
+  fd_topob_wksp( topo, "exec" );
+  #define FOR(cnt) for( ulong i=0UL; i<cnt; i++ )
+  FOR(exec_tile_cnt) fd_topob_tile( topo, "exec",   "exec",   "metric_in", cpu_idx++, 0, 0 );
+
+  /********************************************************************/
+  /* Add the tower tile to topo                                       */
+  /********************************************************************/
+  fd_topob_wksp( topo, "tower" );
+  fd_topo_tile_t * tower_tile = fd_topob_tile( topo, "tower",  "tower",  "metric_in",  cpu_idx++, 0, 0 );
+
+    /* Configure tower tile with necessary paths */
+  strncpy( tower_tile->tower.identity_key_path, config->paths.identity_key, sizeof(tower_tile->tower.identity_key_path) );
+  strncpy( tower_tile->tower.vote_acc_path, config->paths.vote_account, sizeof(tower_tile->tower.vote_acc_path) );
+  strncpy( tower_tile->tower.ledger_path, config->paths.ledger, sizeof(tower_tile->tower.ledger_path) );
+
+  /**********************************************************************/
+  /* Add the snapshot tiles to topo                                       */
+  /**********************************************************************/
+  fd_topo_tile_t * snapin_tile = NULL;
+  if( FD_UNLIKELY( !disable_snap_loader ) ) {
+    fd_topob_wksp( topo, "snapct" );
+    fd_topob_wksp( topo, "snapld" );
+    fd_topob_wksp( topo, "snapdc" );
+    fd_topob_wksp( topo, "snapin" );
+    fd_topo_tile_t * snapct_tile = fd_topob_tile( topo, "snapct",  "snapct",  "metric_in",  cpu_idx++, 0, 0 );
+    fd_topo_tile_t * snapld_tile = fd_topob_tile( topo, "snapld",  "snapld",  "metric_in",  cpu_idx++, 0, 0 );
+    fd_topo_tile_t * snapdc_tile = fd_topob_tile( topo, "snapdc",  "snapdc",  "metric_in",  cpu_idx++, 0, 0 );
+                     snapin_tile = fd_topob_tile( topo, "snapin",  "snapin",  "metric_in",  cpu_idx++, 0, 0 );
+    snapct_tile->allow_shutdown = 1;
+    snapld_tile->allow_shutdown = 1;
+    snapdc_tile->allow_shutdown = 1;
+    snapin_tile->allow_shutdown = 1;
+  } else {
+    fd_topob_wksp( topo, "genesi" );
+    fd_topob_tile( topo, "genesi",  "genesi",  "metric_in",  cpu_idx++, 0, 0 )->allow_shutdown = 1;
+  }
+
+  /********************************************************************/
+  /* Setup simulate->replay link (shred_out) in topo                  */
+  /********************************************************************/
+
+  /* The shred tile is replaced by the simulate tile for the shred to
+     replay link.  The frag interface is a "slice", ie. entry batch,
+     which is provided by the simulate tile, which reads in the entry
+     batches from the CLI-specified source (eg. RocksDB). */
+
+     fd_topob_wksp( topo, "shred_out" );
+     fd_topob_link( topo, "shred_out", "shred_out", 8192UL, FD_SHRED_OUT_MTU, 1UL );
+     fd_topob_tile_in( topo, "replay", 0UL, "metric_in", "shred_out", 0UL, FD_TOPOB_RELIABLE, FD_TOPOB_POLLED );
+     fd_topob_tile_out( topo, "sim", 0UL, "shred_out", 0UL );
+
+  /********************************************************************/
+  /* Setup snapshot links in topo                                     */
+  /********************************************************************/
+  if( FD_LIKELY( !disable_snap_loader ) ) {
+    fd_topob_wksp( topo, "snapct_ld"    );
+    fd_topob_wksp( topo, "snapld_dc"    );
+    fd_topob_wksp( topo, "snapdc_in"    );
+    fd_topob_wksp( topo, "snapin_ct"    );
+    fd_topob_wksp( topo, "snapin_manif" );
+    fd_topob_wksp( topo, "snapct_repr"  );
+
+    fd_topob_link( topo, "snapct_ld",    "snapct_ld",    128UL,   sizeof(fd_ssctrl_init_t),       1UL );
+    fd_topob_link( topo, "snapld_dc",    "snapld_dc",    16384UL, USHORT_MAX,                     1UL );
+    fd_topob_link( topo, "snapdc_in",    "snapdc_in",    16384UL, USHORT_MAX,                     1UL );
+    fd_topob_link( topo, "snapin_ct",    "snapin_ct",    128UL,   0UL,                            1UL );
+    fd_topob_link( topo, "snapin_manif", "snapin_manif", 4UL,     sizeof(fd_snapshot_manifest_t), 1UL ); /* TODO: Should be depth 1 or 2 but replay backpressures */
+    fd_topob_link( topo, "snapct_repr",  "snapct_repr",  128UL,   0UL,                            1UL )->permit_no_consumers = 1;
+
+    fd_topob_tile_in ( topo, "snapct",  0UL, "metric_in", "snapin_ct",    0UL, FD_TOPOB_RELIABLE,   FD_TOPOB_POLLED );
+    fd_topob_tile_in ( topo, "snapct",  0UL, "metric_in", "snapld_dc",    0UL, FD_TOPOB_RELIABLE,   FD_TOPOB_POLLED );
+    fd_topob_tile_out( topo, "snapct",  0UL,              "snapct_ld",    0UL                                       );
+    fd_topob_tile_out( topo, "snapct",  0UL,              "snapct_repr",  0UL                                       );
+    fd_topob_tile_in ( topo, "snapld",  0UL, "metric_in", "snapct_ld",    0UL, FD_TOPOB_RELIABLE,   FD_TOPOB_POLLED );
+    fd_topob_tile_out( topo, "snapld",  0UL,              "snapld_dc",    0UL                                       );
+    fd_topob_tile_in ( topo, "snapdc",  0UL, "metric_in", "snapld_dc",    0UL, FD_TOPOB_RELIABLE,   FD_TOPOB_POLLED );
+    fd_topob_tile_out( topo, "snapdc",  0UL,              "snapdc_in",    0UL                                       );
+    fd_topob_tile_in ( topo, "snapin",  0UL, "metric_in", "snapdc_in",    0UL, FD_TOPOB_RELIABLE,   FD_TOPOB_POLLED );
+    fd_topob_tile_out( topo, "snapin",  0UL,              "snapin_ct",    0UL                                       );
+    fd_topob_tile_out( topo, "snapin",  0UL,              "snapin_manif", 0UL                                       );
+    fd_topob_tile_in ( topo, "replay",  0UL, "metric_in", "snapin_manif", 0UL, FD_TOPOB_RELIABLE, FD_TOPOB_POLLED   );
+  } else {
+    fd_topob_wksp( topo, "genesi_out" );
+    fd_topob_link( topo, "genesi_out", "genesi_out", 2UL, 10UL*1024UL*1024UL+32UL+sizeof(fd_lthash_value_t), 1UL );
+    fd_topob_tile_out( topo, "genesi", 0UL, "genesi_out", 0UL );
+    fd_topob_tile_in ( topo, "replay", 0UL, "metric_in", "genesi_out", 0UL, FD_TOPOB_RELIABLE, FD_TOPOB_POLLED );
+  }
+
+  /********************************************************************/
+  /* Setup tower->replay link (tower_out) in topo                     */
+  /********************************************************************/
+  fd_topob_wksp( topo, "tower_out" );
+  fd_topob_link( topo, "tower_out", "tower_out", 1024UL, sizeof(fd_tower_slot_done_t), 1UL );
+  fd_topob_tile_out( topo, "tower", 0UL, "tower_out", 0UL );
+  fd_topob_tile_in ( topo, "replay", 0UL, "metric_in", "tower_out", 0UL, FD_TOPOB_RELIABLE, FD_TOPOB_POLLED );
+
+  /********************************************************************/
+  /* Setup replay->stake/send/poh links in topo w/o consumers         */
+  /********************************************************************/
+  fd_topob_wksp( topo, "replay_stake"    );
+  fd_topob_wksp( topo, "replay_poh"   );
+
+  fd_topob_link( topo, "replay_stake",   "replay_stake",   128UL, 40UL + 40200UL * 40UL, 1UL );
+  ulong bank_tile_cnt   = config->layout.bank_tile_count;
+  FOR(bank_tile_cnt) fd_topob_link( topo, "replay_poh", "replay_poh", 128UL, (4096UL*sizeof(fd_txn_p_t))+sizeof(fd_microblock_trailer_t), 1UL );
+
+  fd_topob_tile_out( topo, "replay", 0UL, "replay_stake",   0UL );
+  FOR(bank_tile_cnt) fd_topob_tile_out( topo, "replay", 0UL, "replay_poh", i );
+
+  topo->links[ replay_tile->out_link_id[ fd_topo_find_tile_out_link( topo, replay_tile, "replay_stake",   0 ) ] ].permit_no_consumers = 1;
+  FOR(bank_tile_cnt) topo->links[ replay_tile->out_link_id[ fd_topo_find_tile_out_link( topo, replay_tile, "replay_poh", i ) ] ].permit_no_consumers = 1;
+
+  /********************************************************************/
+  /* Setup replay->simulate/tower link (replay_notif) in topo               */
+  /********************************************************************/
+
+  fd_topob_wksp( topo, "replay_out"   );
+  fd_topob_link( topo, "replay_out", "replay_out", 8192UL, sizeof( fd_replay_message_t ), 1UL );
+  fd_topob_tile_out( topo, "replay", 0UL, "replay_out", 0UL );
+  fd_topob_tile_in ( topo, "tower", 0UL, "metric_in", "replay_out", 0UL, FD_TOPOB_RELIABLE, FD_TOPOB_POLLED );
+  fd_topob_tile_in ( topo, "sim", 0UL, "metric_in", "replay_out", 0UL, FD_TOPOB_RELIABLE, FD_TOPOB_POLLED );
+
+  /********************************************************************/
+  /* Setup replay->exec links in topo                                 */
+  /********************************************************************/
+  fd_topob_wksp( topo, "replay_exec" );
+  fd_topob_link( topo, "replay_exec", "replay_exec", 16384UL, 2240UL, 1UL );
+  fd_topob_tile_out( topo, "replay", 0UL, "replay_exec", 0UL );
+  for( ulong i=0UL; i<exec_tile_cnt; i++ ) {
+    fd_topob_tile_in( topo, "exec", i, "metric_in", "replay_exec", 0UL, FD_TOPOB_RELIABLE, FD_TOPOB_POLLED );
+  }
+
+  /**********************************************************************/
+  /* Setup exec->replay links in topo, to send solcap account updates
+     so that they are serialized, and to notify replay tile that a txn
+     has been finalized by the exec tile. */
+  /**********************************************************************/
+  fd_topob_wksp( topo, "exec_replay" );
+
+  /* If solcap is enabled, we need to overload this link to also send
+     solcap account updates to the replay tile. We can't use a separate
+     link for this without introducing a race. This will get removed with solcap V2. */
+  if( FD_UNLIKELY( solcap_enabled ) ) {
+    /* TODO: remove this with solcap V2 */
+    FOR(exec_tile_cnt) fd_topob_link( topo, "exec_replay", "exec_replay", 1024UL, FD_CAPTURE_CTX_ACCOUNT_UPDATE_MSG_FOOTPRINT, 1UL );
+  } else {
+    FOR(exec_tile_cnt) fd_topob_link( topo, "exec_replay", "exec_replay", 16384UL, sizeof(fd_exec_task_done_msg_t), 1UL );
+  }
+
+  FOR(exec_tile_cnt) fd_topob_tile_out( topo, "exec", i, "exec_replay", i );
+  FOR(exec_tile_cnt) fd_topob_tile_in( topo, "replay", 0UL, "metric_in", "exec_replay", i, FD_TOPOB_RELIABLE, FD_TOPOB_POLLED );
+
+
+  /********************************************************************/
+  /* Setup the shared objs used by replay and exec tiles              */
+  /********************************************************************/
+
+  fd_topob_wksp( topo, "store" );
+  fd_topo_obj_t * store_obj = setup_topo_store( topo, "store", config->firedancer.store.max_completed_shred_sets, 1 );
+  fd_topob_tile_uses( topo, simulate_tile, store_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  fd_topob_tile_uses( topo, replay_tile, store_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  FD_TEST( fd_pod_insertf_ulong( topo->props, store_obj->id, "store" ) );
+
+  /* banks_obj shared by replay and exec tiles */
+  fd_topob_wksp( topo, "banks" );
+  fd_topo_obj_t * banks_obj = setup_topo_banks( topo, "banks", config->firedancer.runtime.max_live_slots, config->firedancer.runtime.max_fork_width );
+  fd_topob_tile_uses( topo, replay_tile, banks_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  FOR(exec_tile_cnt) fd_topob_tile_uses( topo, &topo->tiles[ fd_topo_find_tile( topo, "exec", i ) ], banks_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  FD_TEST( fd_pod_insertf_ulong( topo->props, banks_obj->id, "banks" ) );
+
+  /* bank_hash_cmp_obj shared by replay and exec tiles */
+  fd_topob_wksp( topo, "bh_cmp" );
+  fd_topo_obj_t * bank_hash_cmp_obj = setup_topo_bank_hash_cmp( topo, "bh_cmp" );
+  fd_topob_tile_uses( topo, replay_tile, bank_hash_cmp_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  FOR(exec_tile_cnt) fd_topob_tile_uses( topo, &topo->tiles[ fd_topo_find_tile( topo, "exec", i ) ], bank_hash_cmp_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  FD_TEST( fd_pod_insertf_ulong( topo->props, bank_hash_cmp_obj->id, "bh_cmp" ) );
+
+  /* txncache_obj, busy_obj and poh_slot_obj only by replay tile */
+  fd_topob_wksp( topo, "txncache"    );
+  fd_topob_wksp( topo, "bank_busy"   );
+  fd_topo_obj_t * txncache_obj = setup_topo_txncache( topo, "txncache",
+    config->firedancer.runtime.max_live_slots,
+    fd_ulong_pow2_up( FD_PACK_MAX_TXNCACHE_TXN_PER_SLOT ) );
+  fd_topob_tile_uses( topo, replay_tile, txncache_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  if( FD_LIKELY( !disable_snap_loader ) ) {
+    fd_topob_tile_uses( topo, &topo->tiles[ fd_topo_find_tile( topo, "snapin", 0UL ) ], txncache_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  }
+  for( ulong i=0UL; i<exec_tile_cnt; i++ ) {
+    fd_topob_tile_uses( topo, &topo->tiles[ fd_topo_find_tile( topo, "exec", i ) ], txncache_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  }
+  for( ulong i=0UL; i<bank_tile_cnt; i++ ) {
+    fd_topob_tile_uses( topo, &topo->tiles[ fd_topo_find_tile( topo, "bank", i ) ], txncache_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  }
+
+  FD_TEST( fd_pod_insertf_ulong( topo->props, txncache_obj->id, "txncache" ) );
+  for( ulong i=0UL; i<bank_tile_cnt; i++ ) {
+    fd_topo_obj_t * busy_obj = fd_topob_obj( topo, "fseq", "bank_busy" );
+    fd_topob_tile_uses( topo, replay_tile, busy_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+    FD_TEST( fd_pod_insertf_ulong( topo->props, busy_obj->id, "bank_busy.%lu", i ) );
+  }
+
+  if( FD_LIKELY( !disable_snap_loader ) ) {
+    fd_topob_tile_uses( topo, snapin_tile, funk_obj, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  }
+
+  for( ulong i=0UL; i<topo->tile_cnt; i++ ) {
+    fd_topo_tile_t * tile = &topo->tiles[ i ];
+    fd_topo_configure_tile( tile, config );
+
+    if( !strcmp( tile->name, "replay" ) ) {
+      tile->replay.enable_bank_hash_cmp = 0;
+      tile->replay.enable_features_cnt = config->tiles.replay.enable_features_cnt;
+      for( ulong i = 0; i < tile->replay.enable_features_cnt; i++ ) {
+        strncpy( tile->replay.enable_features[i], config->tiles.replay.enable_features[i], sizeof(tile->replay.enable_features[i]) );
+      }
+    }
+  }
+
+  // fd_topob_auto_layout( topo, 0 );
+  fd_topob_finish( topo, CALLBACKS );
+}
+
+extern int * fd_log_private_shared_lock;
+
+static void
+simulate_cmd_topo( config_t * config ) {
+  simulate_topo( config );
+}
+
+static args_t
+configure_args( void ) {
+  args_t args = {
+    .configure.command = CONFIGURE_CMD_INIT,
+  };
+
+  ulong stage_idx = 0UL;
+  args.configure.stages[ stage_idx++ ] = &fd_cfg_stage_hugetlbfs;
+  args.configure.stages[ stage_idx++ ] = &fd_cfg_stage_snapshots;
+  args.configure.stages[ stage_idx++ ] = NULL;
+
+  return args;
+}
+
+void
+simulate_cmd_perm( args_t *         args FD_PARAM_UNUSED,
+                   fd_cap_chk_t *   chk,
+                   config_t const * config ) {
+  args_t c_args = configure_args();
+  configure_cmd_perm( &c_args, chk, config );
+  run_cmd_perm( NULL, chk, config );
+}
+
+void
+simulate_cmd_args( int *    pargc,
+                   char *** pargv,
+                   args_t * args ) {
+  args->simulate.no_watch = fd_env_strip_cmdline_contains( pargc, pargv, "--no-watch" );
+}
+
+static void
+simulate_cmd_fn( args_t *   args FD_PARAM_UNUSED,
+                 config_t * config ) {
+  args_t c_args = configure_args();
+  configure_cmd_fn( &c_args, config );
+
+  initialize_workspaces( config );
+  initialize_stacks( config );
+
+  fd_log_private_shared_lock[ 1 ] = 0;
+  fd_topo_join_workspaces( &config->topo, FD_SHMEM_JOIN_MODE_READ_WRITE );
+  fd_topo_fill( &config->topo );
+
+  args_t watch_args;
+  int pipefd[2];
+  if( !args->simulate.no_watch ) {
+    if( FD_UNLIKELY( pipe2( pipefd, O_NONBLOCK ) ) ) FD_LOG_ERR(( "pipe2() failed (%i-%s)", errno, fd_io_strerror( errno ) ));
+
+    watch_args.watch.drain_output_fd = pipefd[0];
+    if( FD_UNLIKELY( -1==dup2( pipefd[ 1 ], STDERR_FILENO ) ) ) FD_LOG_ERR(( "dup2() failed (%i-%s)", errno, fd_io_strerror( errno ) ));
+  }
+
+  fd_topo_run_single_process( &config->topo, 2, config->uid, config->gid, fdctl_tile_run );
+  if( args->simulate.no_watch ) {
+    for(;;) pause();
+  } else {
+    watch_cmd_fn( &watch_args, config );
+  }
+}
+
+action_t fd_action_simulate = {
+    .name = "simulate",
+    .fn   = simulate_cmd_fn,
+    .perm = simulate_cmd_perm,
+    .topo = simulate_cmd_topo,
+    .is_local_cluster = 1,
+  };
