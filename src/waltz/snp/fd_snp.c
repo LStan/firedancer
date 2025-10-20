@@ -67,20 +67,15 @@ fd_snp_footprint_ext( fd_snp_limits_t const * limits,
   layout->dest_meta_map_off_a     = offs;
   ulong dest_meta_map_footprint_a = fd_snp_dest_meta_map_footprint( fd_snp_dest_meta_map_lg_slot_cnt_from_peer_cnt( limits->peer_cnt ) );
   if( FD_UNLIKELY( !dest_meta_map_footprint_a ) ) { FD_LOG_WARNING(( "invalid fd_snp_dest_meta_map_footprint a" )); return 0UL; }
-  offs                         += dest_meta_map_footprint_a;
+  offs                           += dest_meta_map_footprint_a;
 
   offs                            = fd_ulong_align_up( offs, fd_snp_dest_meta_map_align() );
   layout->dest_meta_map_off_b     = offs;
   ulong dest_meta_map_footprint_b = fd_snp_dest_meta_map_footprint( fd_snp_dest_meta_map_lg_slot_cnt_from_peer_cnt( limits->peer_cnt ) );
   if( FD_UNLIKELY( !dest_meta_map_footprint_b ) ) { FD_LOG_WARNING(( "invalid fd_snp_dest_meta_map_footprint b" )); return 0UL; }
-  offs                         += dest_meta_map_footprint_b;
+  offs                           += dest_meta_map_footprint_b;
 
   return offs;
-}
-
-ulong
-fd_snp_clock_wallclock( void * ctx FD_PARAM_UNUSED ) {
-  return (ulong)fd_log_wallclock();
 }
 
 void *
@@ -154,12 +149,12 @@ fd_snp_init( fd_snp_t * snp ) {
 
   /* Initialize apps (statically allocated) */
   if( FD_UNLIKELY( snp->apps_cnt > FD_SNP_APPS_CNT_MAX ) ) {
-    FD_LOG_WARNING(( "[snp] invalid apps_cnt=%lu max=%lu", snp->apps_cnt, FD_SNP_APPS_CNT_MAX ));
+    FD_LOG_WARNING(( "invalid apps_cnt=%lu max=%lu", snp->apps_cnt, FD_SNP_APPS_CNT_MAX ));
     return NULL;
   }
   for( ulong j=0; j<snp->apps_cnt; j++ ) {
     if( FD_UNLIKELY( snp->apps[j].port==0 ) ) {
-      FD_LOG_WARNING(( "[snp] invalid apps[%lu].port=%hu", j, snp->apps[j].port ));
+      FD_LOG_WARNING(( "invalid apps[%lu].port=%hu", j, snp->apps[j].port ));
       return NULL;
     }
     fd_ip4_udp_hdr_init( snp->apps[j].net_hdr, 0, 0, snp->apps[j].port );
@@ -264,23 +259,23 @@ fd_snp_conn_create( fd_snp_t * snp,
 
   /* get a new conn from pool */
   if( FD_UNLIKELY( !fd_snp_conn_pool_free( snp->conn_pool ) ) ) {
-    FD_LOG_WARNING(( "unable to find space in connection pool" ));
+    FD_SNP_LOG_DEBUG_W( "unable to find space in connection pool" );
     return NULL;
   }
   fd_snp_conn_t * conn = fd_snp_conn_pool_ele_acquire( snp->conn_pool );
   if( FD_UNLIKELY( conn==NULL ) ) {
-    FD_LOG_WARNING(( "unable to acquire element from connection pool" ));
+    FD_SNP_LOG_DEBUG_W( "unable to acquire element from connection pool" );
     return NULL;
   }
 
   /* get a new last_pkt from pool */
   if( FD_UNLIKELY( !fd_snp_pkt_pool_free( snp->last_pkt_pool ) ) ) {
-    FD_LOG_WARNING(( "unable to find space in packet pool" ));
+    FD_SNP_LOG_DEBUG_W( "unable to find space in packet pool" );
     return NULL;
   }
   fd_snp_pkt_t * last_pkt = fd_snp_pkt_pool_ele_acquire( snp->last_pkt_pool );
   if( FD_UNLIKELY( last_pkt==NULL ) ) {
-    FD_LOG_WARNING(( "unable to acquire element from packet pool" ));
+    FD_SNP_LOG_DEBUG_W( "unable to acquire element from packet pool" );
     goto err;
   }
 
@@ -302,9 +297,10 @@ fd_snp_conn_create( fd_snp_t * snp,
     entry->val = conn;
   } else {
     /* fd_snp_conn_map_insert(..., sessio_id) failed n times */
+    FD_SNP_LOG_DEBUG_W( "unable to generate a unique session_id" );
     goto err;
   }
-  FD_SNP_LOG_DEBUG_N( "fd_snp_conn_create is_server=%u session_id=%016lx", is_server, session_id );
+  FD_SNP_LOG_DEBUG_N( "fd_snp_conn_create is_server=%u %s", is_server, FD_SNP_LOG_CONN( conn ) );
 
   /* init conn */
   conn->peer_addr = peer_addr;
@@ -351,7 +347,6 @@ fd_snp_conn_create( fd_snp_t * snp,
   return conn;
 
 err:
-  FD_LOG_WARNING(( "fd_snp_conn_create failed!" ));
   if( last_pkt ) {
     fd_snp_pkt_pool_ele_release( snp->last_pkt_pool, last_pkt );
   }
@@ -1055,7 +1050,7 @@ fd_snp_process_packet( fd_snp_t * snp,
     /* R4. state==4 or 5, cache packet */
     if( FD_LIKELY( conn->state==FD_SNP_TYPE_HS_SERVER_FINI || conn->state==FD_SNP_TYPE_HS_CLIENT_FINI ) ) {
       if( FD_UNLIKELY( fd_snp_pkt_pool_store( snp, conn, packet, packet_sz, /* recv */ 0 ) < 0 ) ) {
-        FD_LOG_WARNING(( "unable to cache packet in pool %s", fd_snp_log_conn( conn ) ));
+        FD_SNP_LOG_DEBUG_W( "unable to cache packet in pool %s", fd_snp_log_conn( conn ) );
         return -1;
       };
       return 0;
