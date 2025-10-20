@@ -828,9 +828,9 @@ fd_snp_dest_meta_map_update_on_handshake( fd_snp_t *      snp,
   entry->val.snp_available = 1;
   entry->val.snp_enabled   = 1;
 
-  FD_LOG_NOTICE(( "%u.%u.%u.%u:%u snp_available %x snp_enabled %x %s",
+  FD_SNP_LOG_DEBUG_N( "%u.%u.%u.%u:%u snp_available %x snp_enabled %x %s",
     (entry->val.ip4_addr>>0)&0xff, (entry->val.ip4_addr>>8)&0xff, (entry->val.ip4_addr>>16)&0xff, (entry->val.ip4_addr>>24)&0xff, entry->val.udp_port,
-    entry->val.snp_available, entry->val.snp_enabled, is_new ? "(auto-detected!)" : "(detected!)" ));
+    entry->val.snp_available, entry->val.snp_enabled, is_new ? "(auto-detected!)" : "(detected!)" );
 }
 
 /* fd_snp_send sends a packet to a peer.
@@ -916,7 +916,7 @@ fd_snp_send( fd_snp_t *    snp,
   if( packet_sz>0 ) {
     FD_SNP_LOG_TRACE( "[snp-send] cache packet" );
     if( FD_UNLIKELY( fd_snp_pkt_pool_store( snp, conn, packet, packet_sz, /* send */ 1 ) < 0 ) ) {
-      FD_LOG_WARNING(( "unable to cache packet in pool due to insufficient space %s", fd_snp_log_conn( conn ) ));
+      FD_SNP_LOG_DEBUG_W( "unable to cache packet in pool due to insufficient space %s", fd_snp_log_conn( conn ) );
       return -1;
     }
   }
@@ -1251,7 +1251,7 @@ fd_snp_housekeeping( fd_snp_t * snp ) {
     used_ele++;
 
     if( conn->state==FD_SNP_STATE_INVALID ) {
-      FD_LOG_WARNING(( "[snp-hkp] connection invalid %s", fd_snp_log_conn( conn ) ));
+      FD_SNP_LOG_DEBUG_W( "[snp-hkp] connection invalid %s", fd_snp_log_conn( conn ) );
       fd_snp_conn_delete( snp, conn );
       continue;
     }
