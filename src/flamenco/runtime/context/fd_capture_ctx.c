@@ -1,4 +1,9 @@
 #include "fd_capture_ctx.h"
+#include "../../capture/fd_solcap_writer.h"
+#include "../../../tango/mcache/fd_mcache.h"
+#include "../../../tango/dcache/fd_dcache.h"
+#include "../../../tango/fd_tango_base.h"
+#include "../../../tango/fseq/fd_fseq.h"
 
 #include <time.h>
 
@@ -14,19 +19,21 @@ fd_capture_ctx_new( void * mem ) {
     return NULL;
   }
 
-  fd_memset( mem, 0, fd_capture_ctx_footprint() );
+  FD_SCRATCH_ALLOC_INIT( l, mem );
+  fd_capture_ctx_t *   capture_ctx = FD_SCRATCH_ALLOC_APPEND( l, fd_capture_ctx_align(),   sizeof(fd_capture_ctx_t) );
+  fd_solcap_writer_t * capture     = FD_SCRATCH_ALLOC_APPEND( l, fd_solcap_writer_align(), fd_solcap_writer_footprint() );
+  FD_TEST( FD_SCRATCH_ALLOC_FINI( l, fd_capture_ctx_align() ) == (ulong)mem + fd_capture_ctx_footprint() );
 
-  /* TODO: use layout macros */
-  fd_capture_ctx_t * self = (fd_capture_ctx_t *) mem;
-  self->capture = (fd_solcap_writer_t *)((uchar *)mem + sizeof(fd_capture_ctx_t));
-  fd_solcap_writer_new( self->capture );
+  fd_memset( capture_ctx, 0, sizeof(fd_capture_ctx_t) );
 
-  self->account_updates_buffer     = (uchar *)mem + sizeof(fd_capture_ctx_t) + fd_solcap_writer_footprint();
-  self->account_updates_buffer_ptr = self->account_updates_buffer;
-  self->account_updates_len        = 0UL;
+  capture_ctx->capture = fd_solcap_writer_new( capture );
+  if( FD_UNLIKELY( !capture_ctx->capture ) ) {
+    FD_LOG_WARNING(( "failed to create solcap writer" ));
+    return NULL;
+  }
 
   FD_COMPILER_MFENCE();
-  self->magic = FD_CAPTURE_CTX_MAGIC;
+  FD_VOLATILE( capture_ctx->magic ) = FD_CAPTURE_CTX_MAGIC;
   FD_COMPILER_MFENCE();
 
   return mem;
@@ -94,25 +101,193 @@ fd_capture_ctx_delete( void * mem ) {
   return mem;
 }
 
-#include "../../fd_rwlock.h"
-static fd_rwlock_t txn_status_lock[ 1 ] = {0};
 
 void
-fd_capture_ctx_txn_status_start_read( void ) {
-  fd_rwlock_read( txn_status_lock );
+wait_to_write_solcap_msg(fd_capture_link_buf_t * buf) {
+  if( FD_LIKELY( buf->fseq ) ) {
+    while( FD_UNLIKELY( fd_seq_diff( buf->seq, fd_fseq_query( buf->fseq ) ) > 2L ) ) {
+      FD_SPIN_PAUSE();
+    }
+  }
+}
+
+
+// Nishk (TODO): Write file writing v implementation
+
+void
+fd_cap_link_translate_account_update_buf( fd_capture_ctx_t *               ctx,
+                                          ulong                            txn_idx,
+                                          fd_pubkey_t const *              key,
+                                          fd_solana_account_meta_t const * info,
+                                          ulong                            slot,
+                                          uchar const *                    data,
+                                          ulong                            data_sz) {
+
+  if( FD_UNLIKELY( !ctx || !ctx->capctx_buf.buf ) ) return;
+  fd_capture_link_buf_t * buf = ctx->capctx_buf.buf;
+
+  wait_to_write_solcap_msg(buf);
+
+  ulong msg_sz = sizeof(fd_solcap_buf_msg_t) + sizeof(fd_solcap_account_update_hdr_t);
+
+  uchar * dst = (uchar *)fd_chunk_to_laddr( buf->mem, buf->chunk );
+  char * ptr = (char *)dst;
+
+  fd_solcap_buf_msg_t msg = {
+    .sig = SOLCAP_WRITE_ACCOUNT_HDR,
+    .slot = slot,
+    .txn_idx = txn_idx,
+  };
+  fd_memcpy(ptr, &msg, sizeof(fd_solcap_buf_msg_t));
+  ptr += sizeof(fd_solcap_buf_msg_t);
+
+  fd_solcap_account_update_hdr_t account_hdr = {
+    .key = *key,
+    .info = *info,
+    .data_sz = data_sz,
+  };
+
+  fd_memcpy(ptr, &account_hdr, sizeof(fd_solcap_account_update_hdr_t));
+
+  ulong write_cnt = (data_sz + SOLCAP_WRITE_ACCOUNT_DATA_MTU - 1) / SOLCAP_WRITE_ACCOUNT_DATA_MTU;
+  if( data_sz == 0 ) write_cnt = 0;
+
+  int has_data = (write_cnt > 0);
+  ulong ctl = fd_frag_meta_ctl( 0UL, 1UL, has_data ? 0UL : 1UL, 0UL );
+  fd_mcache_publish( buf->mcache, buf->depth, buf->seq, 0UL, buf->chunk, msg_sz, ctl, 0UL, 0UL );
+  buf->chunk = fd_dcache_compact_next( buf->chunk, msg_sz, buf->chunk0, buf->wmark );
+  buf->seq++;
+
+  if( !has_data ) return;
+
+  for ( ulong i = 0; i < write_cnt; i++ ) {
+    wait_to_write_solcap_msg(buf);
+
+    dst = (uchar *)fd_chunk_to_laddr( buf->mem, buf->chunk );
+    ptr = (char *)dst;
+
+    ulong fragment_data_sz = SOLCAP_WRITE_ACCOUNT_DATA_MTU;
+    int is_last = (i == write_cnt - 1);
+
+    if( is_last ) {
+      fragment_data_sz = data_sz - i * SOLCAP_WRITE_ACCOUNT_DATA_MTU;
+    }
+
+    fd_memcpy(ptr, &fragment_data_sz, sizeof(ulong));
+    ptr += sizeof(ulong);
+    fd_memcpy(ptr, data + i * SOLCAP_WRITE_ACCOUNT_DATA_MTU, fragment_data_sz);
+
+    msg_sz = sizeof(ulong) + fragment_data_sz;
+
+    ctl = fd_frag_meta_ctl( 0UL, 0UL, is_last ? 1UL : 0UL, 0UL );
+
+    fd_mcache_publish( buf->mcache, buf->depth, buf->seq, 0UL, buf->chunk, msg_sz, ctl, 0UL, 0UL );
+    buf->chunk = fd_dcache_compact_next( buf->chunk, msg_sz, buf->chunk0, buf->wmark );
+    buf->seq++;
+  }
 }
 
 void
-fd_capture_ctx_txn_status_end_read( void ) {
-  fd_rwlock_unread( txn_status_lock );
+fd_cap_link_translate_account_update_file(fd_capture_ctx_t *               ctx,
+                                          ulong                            txn_idx,
+                                          fd_pubkey_t const *              key,
+                                          fd_solana_account_meta_t const * info,
+                                          ulong                            slot,
+                                          uchar const *                    data,
+                                          ulong                            data_sz) {
+  if( FD_UNLIKELY( !ctx || !ctx->capture ) ) return;
+
+  fd_solcap_writer_t * writer = ctx->capture;
+
+  /* Prepare message header */
+  fd_solcap_buf_msg_t msg_hdr = {
+    .sig = SOLCAP_WRITE_ACCOUNT_HDR,
+    .slot = slot,
+    .txn_idx = txn_idx,
+  };
+
+  /* Prepare account update header */
+  fd_solcap_account_update_hdr_t account_update = {
+    .key = *key,
+    .info = *info,
+    .data_sz = data_sz,
+  };
+
+  /* Write the header (EPB + internal header + account metadata) */
+  uint32_t block_len = fd_solcap_write_account_hdr( writer, &msg_hdr, &account_update );
+
+  /* Write the account data */
+  fd_solcap_write_account_data( writer, data, data_sz );
+
+  /* Write the footer */
+  fd_solcap_write_ftr( writer, block_len );
 }
 
 void
-fd_capture_ctx_txn_status_start_write( void ) {
-  fd_rwlock_write( txn_status_lock );
+fd_cap_link_write_bank_preimage_buf(fd_capture_ctx_t * ctx,
+                                    ulong              slot,
+                                    fd_hash_t const *  bank_hash,
+                                    fd_hash_t const *  prev_bank_hash,
+                                    fd_hash_t const *  accounts_lt_hash_checksum,
+                                    fd_hash_t const *  poh_hash,
+                                    ulong              signature_cnt) {
+  if( FD_UNLIKELY( !ctx || !ctx->capctx_buf.buf ) ) return;
+  fd_capture_link_buf_t * buf = ctx->capctx_buf.buf;
+
+  wait_to_write_solcap_msg(buf);
+
+  uchar * dst = (uchar *)fd_chunk_to_laddr( buf->mem, buf->chunk );
+  char * ptr = (char *)dst;
+
+  fd_solcap_buf_msg_t msg = {
+    .sig = SOLCAP_WRITE_BANK_PREIMAGE,
+    .slot = slot,
+    .txn_idx = 0
+  };
+  fd_memcpy(ptr, &msg, sizeof(fd_solcap_buf_msg_t));
+  ptr += sizeof(fd_solcap_buf_msg_t);
+
+  fd_solcap_bank_preimage_t bank_preimage = {
+    .bank_hash = *bank_hash,
+    .prev_bank_hash = *prev_bank_hash,
+    .accounts_lt_hash_checksum = *accounts_lt_hash_checksum,
+    .poh_hash = *poh_hash,
+    .signature_cnt = signature_cnt
+  };
+  fd_memcpy(ptr, &bank_preimage, sizeof(fd_solcap_bank_preimage_t));
+  ulong ctl = fd_frag_meta_ctl( 0UL, 1UL, 1UL, 0UL );
+  fd_mcache_publish( buf->mcache, buf->depth, buf->seq, 0UL, buf->chunk, sizeof(fd_solcap_buf_msg_t) + sizeof(fd_solcap_bank_preimage_t), ctl, 0UL, 0UL );
+  buf->chunk = fd_dcache_compact_next( buf->chunk, sizeof(fd_solcap_buf_msg_t) + sizeof(fd_solcap_bank_preimage_t), buf->chunk0, buf->wmark );
+  buf->seq++;
 }
 
 void
-fd_capture_ctx_txn_status_end_write( void ) {
-  fd_rwlock_unwrite( txn_status_lock );
+fd_cap_link_write_bank_preimage_file(fd_capture_ctx_t * ctx,
+                                     ulong              slot,
+                                     fd_hash_t const *  bank_hash,
+                                     fd_hash_t const *  prev_bank_hash,
+                                     fd_hash_t const *  accounts_lt_hash_checksum,
+                                     fd_hash_t const *  poh_hash,
+                                     ulong              signature_cnt) {
+  if( FD_UNLIKELY( !ctx || !ctx->capture ) ) return;
+
+  fd_solcap_writer_t * writer = ctx->capture;
+
+  fd_solcap_buf_msg_t msg_hdr = {
+    .sig = SOLCAP_WRITE_BANK_PREIMAGE,
+    .slot = slot,
+    .txn_idx = 0
+  };
+
+  fd_solcap_bank_preimage_t bank_preimage = {
+    .bank_hash = *bank_hash,
+    .prev_bank_hash = *prev_bank_hash,
+    .accounts_lt_hash_checksum = *accounts_lt_hash_checksum,
+    .poh_hash = *poh_hash,
+    .signature_cnt = signature_cnt
+  };
+
+  uint32_t block_len = fd_solcap_write_bank_preimage( writer, &msg_hdr, &bank_preimage );
+
+  fd_solcap_write_ftr( writer, block_len );
 }

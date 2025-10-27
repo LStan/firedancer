@@ -574,6 +574,10 @@ struct fd_topo_tile {
       uint target_gid;
       uint target_uid;
     } genesi;
+
+    struct {
+      char solcap_capture[ PATH_MAX ];
+    } capctx;
   };
 };
 

@@ -79,18 +79,32 @@ fd_hashes_update_lthash( fd_txn_account_t const  * account,
   fd_bank_lthash_end_locking_modify( bank );
 
   /* Write the new account state to the capture file */
+  char pubkey_hex[65]; // 32 bytes = 64 hex chars + null terminator
+  for (int i = 0; i < 32; i++) {
+      sprintf(&pubkey_hex[i*2], "%02X", (unsigned char)account->pubkey->key[i]);
+  }
+  pubkey_hex[64] = '\0';
+
+  uint in = 0;
+  // Compare the hex string representation
+  if (strcmp(pubkey_hex, "0EDD62D201465BA7A2EBD38AA9BB0ED556AED3EEA6C0F2014541154D725A56B0") == 0) {
+     in = 1;
+      FD_LOG_WARNING(("Jito tip account detected: %s", pubkey_hex));
+  }
+
   if( capture_ctx && capture_ctx->capture &&
-      fd_bank_slot_get( bank )>=capture_ctx->solcap_start_slot &&
-      memcmp( prev_account_hash->bytes, new_hash->bytes, sizeof(fd_lthash_value_t))!=0 ) {
+      fd_bank_slot_get( bank )>=capture_ctx->solcap_start_slot ) {
     fd_solana_account_meta_t meta = fd_txn_account_get_solana_meta( account );
-    int err = fd_solcap_write_account(
-      capture_ctx->capture,
+    if (in == 1){
+      FD_LOG_WARNING(("Writing account update to capture file: %s", pubkey_hex));
+    }
+    fd_capture_link_write_account_update(
+      capture_ctx,
+      capture_ctx->current_txn_idx,
       account->pubkey,
       &meta,
+      fd_bank_slot_get( bank ),
       fd_txn_account_get_data( account ),
       fd_txn_account_get_data_len( account ) );
-    if( FD_UNLIKELY( err ) ) {
-      FD_LOG_ERR(( "Failed to write account to capture file" ));
-    }
   }
 }

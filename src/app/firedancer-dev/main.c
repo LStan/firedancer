@@ -98,6 +98,7 @@ extern fd_topo_run_tile_t fd_tile_archiver_feeder;
 extern fd_topo_run_tile_t fd_tile_archiver_writer;
 extern fd_topo_run_tile_t fd_tile_archiver_playback;
 extern fd_topo_run_tile_t fd_tile_shredcap;
+extern fd_topo_run_tile_t fd_tile_captur;
 
 extern fd_topo_run_tile_t fd_tile_snapct;
 extern fd_topo_run_tile_t fd_tile_snapld;
@@ -151,6 +152,7 @@ fd_topo_run_tile_t * TILES[] = {
   &fd_tile_snapin,
   &fd_tile_genesi,
   &fd_tile_ipecho,
+  &fd_tile_captur,
   NULL,
 };
 
