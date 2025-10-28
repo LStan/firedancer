@@ -39,4 +39,4 @@ fi
 ./nanopb/generator/nanopb_generator.py -I ./protosol/proto -L "" -C ./protosol/proto/*.proto -D generated
 
 # Generate flatbuffer headers
-../../../../opt/git/flatcc/bin/flatcc -a -I protosol/flatbuffers -r -o generated/ protosol/flatbuffers/*.fbs
+../../../../opt/git/flatcc/bin/flatcc --prefix=fd_ -a -I protosol/flatbuffers -r -o generated/ protosol/flatbuffers/*.fbs

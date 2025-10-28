@@ -18,15 +18,15 @@
 #endif
 #include "flatcc/flatcc_prologue.h"
 
-static int org_solana_sealevel_v2_InputDataRegion_verify_table(flatcc_table_verifier_descriptor_t *td);
-static int org_solana_sealevel_v2_VmContext_verify_table(flatcc_table_verifier_descriptor_t *td);
-static int org_solana_sealevel_v2_ReturnData_verify_table(flatcc_table_verifier_descriptor_t *td);
-static int org_solana_sealevel_v2_SyscallInvocation_verify_table(flatcc_table_verifier_descriptor_t *td);
-static int org_solana_sealevel_v2_SyscallContext_verify_table(flatcc_table_verifier_descriptor_t *td);
-static int org_solana_sealevel_v2_SyscallEffects_verify_table(flatcc_table_verifier_descriptor_t *td);
-static int org_solana_sealevel_v2_SyscallFixture_verify_table(flatcc_table_verifier_descriptor_t *td);
+static int fd_org_solana_sealevel_v2_InputDataRegion_verify_table(flatcc_table_verifier_descriptor_t *td);
+static int fd_org_solana_sealevel_v2_VmContext_verify_table(flatcc_table_verifier_descriptor_t *td);
+static int fd_org_solana_sealevel_v2_ReturnData_verify_table(flatcc_table_verifier_descriptor_t *td);
+static int fd_org_solana_sealevel_v2_SyscallInvocation_verify_table(flatcc_table_verifier_descriptor_t *td);
+static int fd_org_solana_sealevel_v2_SyscallContext_verify_table(flatcc_table_verifier_descriptor_t *td);
+static int fd_org_solana_sealevel_v2_SyscallEffects_verify_table(flatcc_table_verifier_descriptor_t *td);
+static int fd_org_solana_sealevel_v2_SyscallFixture_verify_table(flatcc_table_verifier_descriptor_t *td);
 
-static int org_solana_sealevel_v2_InputDataRegion_verify_table(flatcc_table_verifier_descriptor_t *td)
+static int fd_org_solana_sealevel_v2_InputDataRegion_verify_table(flatcc_table_verifier_descriptor_t *td)
 {
     int ret;
     if ((ret = flatcc_verify_field(td, 0, 8, 8) /* offset */)) return ret;
@@ -35,27 +35,27 @@ static int org_solana_sealevel_v2_InputDataRegion_verify_table(flatcc_table_veri
     return flatcc_verify_ok;
 }
 
-static inline int org_solana_sealevel_v2_InputDataRegion_verify_as_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_InputDataRegion_verify_as_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_InputDataRegion_identifier, &org_solana_sealevel_v2_InputDataRegion_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_InputDataRegion_identifier, &fd_org_solana_sealevel_v2_InputDataRegion_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_InputDataRegion_verify_as_typed_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_InputDataRegion_verify_as_typed_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_InputDataRegion_type_identifier, &org_solana_sealevel_v2_InputDataRegion_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_InputDataRegion_type_identifier, &fd_org_solana_sealevel_v2_InputDataRegion_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_InputDataRegion_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
+static inline int fd_org_solana_sealevel_v2_InputDataRegion_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, fid, &org_solana_sealevel_v2_InputDataRegion_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fid, &fd_org_solana_sealevel_v2_InputDataRegion_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_InputDataRegion_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
+static inline int fd_org_solana_sealevel_v2_InputDataRegion_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
 {
-    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &org_solana_sealevel_v2_InputDataRegion_verify_table);
+    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &fd_org_solana_sealevel_v2_InputDataRegion_verify_table);
 }
 
-static int org_solana_sealevel_v2_VmContext_verify_table(flatcc_table_verifier_descriptor_t *td)
+static int fd_org_solana_sealevel_v2_VmContext_verify_table(flatcc_table_verifier_descriptor_t *td)
 {
     int ret;
     if ((ret = flatcc_verify_field(td, 0, 8, 8) /* heap_max */)) return ret;
@@ -76,32 +76,32 @@ static int org_solana_sealevel_v2_VmContext_verify_table(flatcc_table_verifier_d
     if ((ret = flatcc_verify_field(td, 15, 8, 8) /* r11 */)) return ret;
     if ((ret = flatcc_verify_field(td, 16, 8, 8) /* entry_pc */)) return ret;
     if ((ret = flatcc_verify_vector_field(td, 17, 1, 1, 1, INT64_C(4294967295)) /* calldests */)) return ret;
-    if ((ret = flatcc_verify_table_field(td, 18, 0, &org_solana_sealevel_v2_ReturnData_verify_table) /* return_data */)) return ret;
+    if ((ret = flatcc_verify_table_field(td, 18, 0, &fd_org_solana_sealevel_v2_ReturnData_verify_table) /* return_data */)) return ret;
     if ((ret = flatcc_verify_field(td, 19, 1, 1) /* sbpf_version */)) return ret;
     return flatcc_verify_ok;
 }
 
-static inline int org_solana_sealevel_v2_VmContext_verify_as_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_VmContext_verify_as_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_VmContext_identifier, &org_solana_sealevel_v2_VmContext_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_VmContext_identifier, &fd_org_solana_sealevel_v2_VmContext_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_VmContext_verify_as_typed_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_VmContext_verify_as_typed_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_VmContext_type_identifier, &org_solana_sealevel_v2_VmContext_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_VmContext_type_identifier, &fd_org_solana_sealevel_v2_VmContext_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_VmContext_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
+static inline int fd_org_solana_sealevel_v2_VmContext_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, fid, &org_solana_sealevel_v2_VmContext_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fid, &fd_org_solana_sealevel_v2_VmContext_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_VmContext_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
+static inline int fd_org_solana_sealevel_v2_VmContext_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
 {
-    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &org_solana_sealevel_v2_VmContext_verify_table);
+    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &fd_org_solana_sealevel_v2_VmContext_verify_table);
 }
 
-static int org_solana_sealevel_v2_ReturnData_verify_table(flatcc_table_verifier_descriptor_t *td)
+static int fd_org_solana_sealevel_v2_ReturnData_verify_table(flatcc_table_verifier_descriptor_t *td)
 {
     int ret;
     if ((ret = flatcc_verify_field(td, 0, 32, 1) /* program_id */)) return ret;
@@ -109,27 +109,27 @@ static int org_solana_sealevel_v2_ReturnData_verify_table(flatcc_table_verifier_
     return flatcc_verify_ok;
 }
 
-static inline int org_solana_sealevel_v2_ReturnData_verify_as_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_ReturnData_verify_as_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_ReturnData_identifier, &org_solana_sealevel_v2_ReturnData_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_ReturnData_identifier, &fd_org_solana_sealevel_v2_ReturnData_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_ReturnData_verify_as_typed_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_ReturnData_verify_as_typed_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_ReturnData_type_identifier, &org_solana_sealevel_v2_ReturnData_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_ReturnData_type_identifier, &fd_org_solana_sealevel_v2_ReturnData_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_ReturnData_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
+static inline int fd_org_solana_sealevel_v2_ReturnData_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, fid, &org_solana_sealevel_v2_ReturnData_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fid, &fd_org_solana_sealevel_v2_ReturnData_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_ReturnData_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
+static inline int fd_org_solana_sealevel_v2_ReturnData_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
 {
-    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &org_solana_sealevel_v2_ReturnData_verify_table);
+    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &fd_org_solana_sealevel_v2_ReturnData_verify_table);
 }
 
-static int org_solana_sealevel_v2_SyscallInvocation_verify_table(flatcc_table_verifier_descriptor_t *td)
+static int fd_org_solana_sealevel_v2_SyscallInvocation_verify_table(flatcc_table_verifier_descriptor_t *td)
 {
     int ret;
     if ((ret = flatcc_verify_string_field(td, 0, 1) /* function_name */)) return ret;
@@ -138,56 +138,56 @@ static int org_solana_sealevel_v2_SyscallInvocation_verify_table(flatcc_table_ve
     return flatcc_verify_ok;
 }
 
-static inline int org_solana_sealevel_v2_SyscallInvocation_verify_as_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_SyscallInvocation_verify_as_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_SyscallInvocation_identifier, &org_solana_sealevel_v2_SyscallInvocation_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_SyscallInvocation_identifier, &fd_org_solana_sealevel_v2_SyscallInvocation_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallInvocation_verify_as_typed_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_SyscallInvocation_verify_as_typed_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_SyscallInvocation_type_identifier, &org_solana_sealevel_v2_SyscallInvocation_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_SyscallInvocation_type_identifier, &fd_org_solana_sealevel_v2_SyscallInvocation_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallInvocation_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
+static inline int fd_org_solana_sealevel_v2_SyscallInvocation_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, fid, &org_solana_sealevel_v2_SyscallInvocation_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fid, &fd_org_solana_sealevel_v2_SyscallInvocation_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallInvocation_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
+static inline int fd_org_solana_sealevel_v2_SyscallInvocation_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
 {
-    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &org_solana_sealevel_v2_SyscallInvocation_verify_table);
+    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &fd_org_solana_sealevel_v2_SyscallInvocation_verify_table);
 }
 
-static int org_solana_sealevel_v2_SyscallContext_verify_table(flatcc_table_verifier_descriptor_t *td)
+static int fd_org_solana_sealevel_v2_SyscallContext_verify_table(flatcc_table_verifier_descriptor_t *td)
 {
     int ret;
-    if ((ret = flatcc_verify_table_field(td, 0, 1, &org_solana_sealevel_v2_VmContext_verify_table) /* vm_ctx */)) return ret;
-    if ((ret = flatcc_verify_table_field(td, 1, 1, &org_solana_sealevel_v2_InstrContext_verify_table) /* instr_ctx */)) return ret;
-    if ((ret = flatcc_verify_table_field(td, 2, 1, &org_solana_sealevel_v2_SyscallInvocation_verify_table) /* syscall_invocation */)) return ret;
+    if ((ret = flatcc_verify_table_field(td, 0, 1, &fd_org_solana_sealevel_v2_VmContext_verify_table) /* vm_ctx */)) return ret;
+    if ((ret = flatcc_verify_table_field(td, 1, 1, &fd_org_solana_sealevel_v2_InstrContext_verify_table) /* instr_ctx */)) return ret;
+    if ((ret = flatcc_verify_table_field(td, 2, 1, &fd_org_solana_sealevel_v2_SyscallInvocation_verify_table) /* syscall_invocation */)) return ret;
     return flatcc_verify_ok;
 }
 
-static inline int org_solana_sealevel_v2_SyscallContext_verify_as_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_SyscallContext_verify_as_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_SyscallContext_identifier, &org_solana_sealevel_v2_SyscallContext_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_SyscallContext_identifier, &fd_org_solana_sealevel_v2_SyscallContext_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallContext_verify_as_typed_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_SyscallContext_verify_as_typed_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_SyscallContext_type_identifier, &org_solana_sealevel_v2_SyscallContext_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_SyscallContext_type_identifier, &fd_org_solana_sealevel_v2_SyscallContext_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallContext_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
+static inline int fd_org_solana_sealevel_v2_SyscallContext_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, fid, &org_solana_sealevel_v2_SyscallContext_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fid, &fd_org_solana_sealevel_v2_SyscallContext_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallContext_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
+static inline int fd_org_solana_sealevel_v2_SyscallContext_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
 {
-    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &org_solana_sealevel_v2_SyscallContext_verify_table);
+    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &fd_org_solana_sealevel_v2_SyscallContext_verify_table);
 }
 
-static int org_solana_sealevel_v2_SyscallEffects_verify_table(flatcc_table_verifier_descriptor_t *td)
+static int fd_org_solana_sealevel_v2_SyscallEffects_verify_table(flatcc_table_verifier_descriptor_t *td)
 {
     int ret;
     if ((ret = flatcc_verify_field(td, 0, 1, 1) /* err_code */)) return ret;
@@ -195,7 +195,7 @@ static int org_solana_sealevel_v2_SyscallEffects_verify_table(flatcc_table_verif
     if ((ret = flatcc_verify_field(td, 2, 8, 8) /* cu_avail */)) return ret;
     if ((ret = flatcc_verify_vector_field(td, 3, 0, 1, 1, INT64_C(4294967295)) /* heap */)) return ret;
     if ((ret = flatcc_verify_vector_field(td, 4, 0, 1, 1, INT64_C(4294967295)) /* stack */)) return ret;
-    if ((ret = flatcc_verify_table_vector_field(td, 5, 0, &org_solana_sealevel_v2_InputDataRegion_verify_table) /* input_data_regions */)) return ret;
+    if ((ret = flatcc_verify_table_vector_field(td, 5, 0, &fd_org_solana_sealevel_v2_InputDataRegion_verify_table) /* input_data_regions */)) return ret;
     if ((ret = flatcc_verify_field(td, 6, 8, 8) /* frame_count */)) return ret;
     if ((ret = flatcc_verify_string_field(td, 7, 0) /* log */)) return ret;
     if ((ret = flatcc_verify_vector_field(td, 8, 0, 1, 1, INT64_C(4294967295)) /* rodata */)) return ret;
@@ -214,53 +214,53 @@ static int org_solana_sealevel_v2_SyscallEffects_verify_table(flatcc_table_verif
     return flatcc_verify_ok;
 }
 
-static inline int org_solana_sealevel_v2_SyscallEffects_verify_as_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_SyscallEffects_verify_as_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_SyscallEffects_identifier, &org_solana_sealevel_v2_SyscallEffects_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_SyscallEffects_identifier, &fd_org_solana_sealevel_v2_SyscallEffects_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallEffects_verify_as_typed_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_SyscallEffects_verify_as_typed_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_SyscallEffects_type_identifier, &org_solana_sealevel_v2_SyscallEffects_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_SyscallEffects_type_identifier, &fd_org_solana_sealevel_v2_SyscallEffects_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallEffects_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
+static inline int fd_org_solana_sealevel_v2_SyscallEffects_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, fid, &org_solana_sealevel_v2_SyscallEffects_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fid, &fd_org_solana_sealevel_v2_SyscallEffects_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallEffects_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
+static inline int fd_org_solana_sealevel_v2_SyscallEffects_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
 {
-    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &org_solana_sealevel_v2_SyscallEffects_verify_table);
+    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &fd_org_solana_sealevel_v2_SyscallEffects_verify_table);
 }
 
-static int org_solana_sealevel_v2_SyscallFixture_verify_table(flatcc_table_verifier_descriptor_t *td)
+static int fd_org_solana_sealevel_v2_SyscallFixture_verify_table(flatcc_table_verifier_descriptor_t *td)
 {
     int ret;
-    if ((ret = flatcc_verify_table_field(td, 0, 1, &org_solana_sealevel_v2_FixtureMetadata_verify_table) /* metadata */)) return ret;
-    if ((ret = flatcc_verify_table_field(td, 1, 1, &org_solana_sealevel_v2_SyscallContext_verify_table) /* input */)) return ret;
-    if ((ret = flatcc_verify_table_field(td, 2, 1, &org_solana_sealevel_v2_SyscallEffects_verify_table) /* output */)) return ret;
+    if ((ret = flatcc_verify_table_field(td, 0, 1, &fd_org_solana_sealevel_v2_FixtureMetadata_verify_table) /* metadata */)) return ret;
+    if ((ret = flatcc_verify_table_field(td, 1, 1, &fd_org_solana_sealevel_v2_SyscallContext_verify_table) /* input */)) return ret;
+    if ((ret = flatcc_verify_table_field(td, 2, 1, &fd_org_solana_sealevel_v2_SyscallEffects_verify_table) /* output */)) return ret;
     return flatcc_verify_ok;
 }
 
-static inline int org_solana_sealevel_v2_SyscallFixture_verify_as_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_SyscallFixture_verify_as_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_SyscallFixture_identifier, &org_solana_sealevel_v2_SyscallFixture_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_SyscallFixture_identifier, &fd_org_solana_sealevel_v2_SyscallFixture_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallFixture_verify_as_typed_root(const void *buf, size_t bufsiz)
+static inline int fd_org_solana_sealevel_v2_SyscallFixture_verify_as_typed_root(const void *buf, size_t bufsiz)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, org_solana_sealevel_v2_SyscallFixture_type_identifier, &org_solana_sealevel_v2_SyscallFixture_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fd_org_solana_sealevel_v2_SyscallFixture_type_identifier, &fd_org_solana_sealevel_v2_SyscallFixture_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallFixture_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
+static inline int fd_org_solana_sealevel_v2_SyscallFixture_verify_as_root_with_identifier(const void *buf, size_t bufsiz, const char *fid)
 {
-    return flatcc_verify_table_as_root(buf, bufsiz, fid, &org_solana_sealevel_v2_SyscallFixture_verify_table);
+    return flatcc_verify_table_as_root(buf, bufsiz, fid, &fd_org_solana_sealevel_v2_SyscallFixture_verify_table);
 }
 
-static inline int org_solana_sealevel_v2_SyscallFixture_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
+static inline int fd_org_solana_sealevel_v2_SyscallFixture_verify_as_root_with_type_hash(const void *buf, size_t bufsiz, flatbuffers_thash_t thash)
 {
-    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &org_solana_sealevel_v2_SyscallFixture_verify_table);
+    return flatcc_verify_table_as_typed_root(buf, bufsiz, thash, &fd_org_solana_sealevel_v2_SyscallFixture_verify_table);
 }
 
 #include "flatcc/flatcc_epilogue.h"

@@ -17,35 +17,35 @@
 #define flatbuffers_extension "bin"
 #endif
 
-static const flatbuffers_voffset_t __org_solana_sealevel_v2_FixtureMetadata_required[] = { 0, 0 };
-typedef flatbuffers_ref_t org_solana_sealevel_v2_FixtureMetadata_ref_t;
-static org_solana_sealevel_v2_FixtureMetadata_ref_t org_solana_sealevel_v2_FixtureMetadata_clone(flatbuffers_builder_t *B, org_solana_sealevel_v2_FixtureMetadata_table_t t);
-__flatbuffers_build_table(flatbuffers_, org_solana_sealevel_v2_FixtureMetadata, 1)
+static const flatbuffers_voffset_t __fd_org_solana_sealevel_v2_FixtureMetadata_required[] = { 0, 0 };
+typedef flatbuffers_ref_t fd_org_solana_sealevel_v2_FixtureMetadata_ref_t;
+static fd_org_solana_sealevel_v2_FixtureMetadata_ref_t fd_org_solana_sealevel_v2_FixtureMetadata_clone(flatbuffers_builder_t *B, fd_org_solana_sealevel_v2_FixtureMetadata_table_t t);
+__flatbuffers_build_table(flatbuffers_, fd_org_solana_sealevel_v2_FixtureMetadata, 1)
 
-#define __org_solana_sealevel_v2_FixtureMetadata_formal_args , flatbuffers_string_ref_t v0
-#define __org_solana_sealevel_v2_FixtureMetadata_call_args , v0
-static inline org_solana_sealevel_v2_FixtureMetadata_ref_t org_solana_sealevel_v2_FixtureMetadata_create(flatbuffers_builder_t *B __org_solana_sealevel_v2_FixtureMetadata_formal_args);
-__flatbuffers_build_table_prolog(flatbuffers_, org_solana_sealevel_v2_FixtureMetadata, org_solana_sealevel_v2_FixtureMetadata_file_identifier, org_solana_sealevel_v2_FixtureMetadata_type_identifier)
+#define __fd_org_solana_sealevel_v2_FixtureMetadata_formal_args , flatbuffers_string_ref_t v0
+#define __fd_org_solana_sealevel_v2_FixtureMetadata_call_args , v0
+static inline fd_org_solana_sealevel_v2_FixtureMetadata_ref_t fd_org_solana_sealevel_v2_FixtureMetadata_create(flatbuffers_builder_t *B __fd_org_solana_sealevel_v2_FixtureMetadata_formal_args);
+__flatbuffers_build_table_prolog(flatbuffers_, fd_org_solana_sealevel_v2_FixtureMetadata, fd_org_solana_sealevel_v2_FixtureMetadata_file_identifier, fd_org_solana_sealevel_v2_FixtureMetadata_type_identifier)
 
-__flatbuffers_build_string_field(0, flatbuffers_, org_solana_sealevel_v2_FixtureMetadata_fn_entrypoint, org_solana_sealevel_v2_FixtureMetadata)
+__flatbuffers_build_string_field(0, flatbuffers_, fd_org_solana_sealevel_v2_FixtureMetadata_fn_entrypoint, fd_org_solana_sealevel_v2_FixtureMetadata)
 
-static inline org_solana_sealevel_v2_FixtureMetadata_ref_t org_solana_sealevel_v2_FixtureMetadata_create(flatbuffers_builder_t *B __org_solana_sealevel_v2_FixtureMetadata_formal_args)
+static inline fd_org_solana_sealevel_v2_FixtureMetadata_ref_t fd_org_solana_sealevel_v2_FixtureMetadata_create(flatbuffers_builder_t *B __fd_org_solana_sealevel_v2_FixtureMetadata_formal_args)
 {
-    if (org_solana_sealevel_v2_FixtureMetadata_start(B)
-        || org_solana_sealevel_v2_FixtureMetadata_fn_entrypoint_add(B, v0)) {
+    if (fd_org_solana_sealevel_v2_FixtureMetadata_start(B)
+        || fd_org_solana_sealevel_v2_FixtureMetadata_fn_entrypoint_add(B, v0)) {
         return 0;
     }
-    return org_solana_sealevel_v2_FixtureMetadata_end(B);
+    return fd_org_solana_sealevel_v2_FixtureMetadata_end(B);
 }
 
-static org_solana_sealevel_v2_FixtureMetadata_ref_t org_solana_sealevel_v2_FixtureMetadata_clone(flatbuffers_builder_t *B, org_solana_sealevel_v2_FixtureMetadata_table_t t)
+static fd_org_solana_sealevel_v2_FixtureMetadata_ref_t fd_org_solana_sealevel_v2_FixtureMetadata_clone(flatbuffers_builder_t *B, fd_org_solana_sealevel_v2_FixtureMetadata_table_t t)
 {
     __flatbuffers_memoize_begin(B, t);
-    if (org_solana_sealevel_v2_FixtureMetadata_start(B)
-        || org_solana_sealevel_v2_FixtureMetadata_fn_entrypoint_pick(B, t)) {
+    if (fd_org_solana_sealevel_v2_FixtureMetadata_start(B)
+        || fd_org_solana_sealevel_v2_FixtureMetadata_fn_entrypoint_pick(B, t)) {
         return 0;
     }
-    __flatbuffers_memoize_end(B, t, org_solana_sealevel_v2_FixtureMetadata_end(B));
+    __flatbuffers_memoize_end(B, t, fd_org_solana_sealevel_v2_FixtureMetadata_end(B));
 }
 
 #include "flatcc/flatcc_epilogue.h"
