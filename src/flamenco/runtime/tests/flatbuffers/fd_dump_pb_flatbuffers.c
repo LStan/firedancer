@@ -1,4 +1,4 @@
-#include "fd_dump_pb.h"
+#include "fd_dump_pb_flatbuffers.h"
 #include "generated/block.pb.h"
 #include "generated/invoke.pb.h"
 #include "generated/txn.pb.h"

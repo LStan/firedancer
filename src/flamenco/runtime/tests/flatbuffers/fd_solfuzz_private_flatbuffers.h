@@ -1,10 +1,10 @@
-#ifndef HEADER_fd_src_flamenco_runtime_tests_fd_solfuzz_private_h
-#define HEADER_fd_src_flamenco_runtime_tests_fd_solfuzz_private_h
+#ifndef HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_solfuzz_private_flatbuffers_h
+#define HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_solfuzz_private_flatbuffers_h
 
 /* fd_solfuzz_private.h contains internal components for the solfuzz
    Protobuf shim. */
 
-#include "fd_solfuzz.h"
+#include "fd_solfuzz_flatbuffers.h"
 #include "../../features/fd_features.h"
 #include "../../../ballet/nanopb/pb_encode.h"
 #include "../../../ballet/nanopb/pb_decode.h"
@@ -106,4 +106,4 @@ sol_compat_encode( uchar *              out,
 
 FD_PROTOTYPES_END
 
-#endif /* HEADER_fd_src_flamenco_runtime_tests_fd_solfuzz_private_h */
+#endif /* HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_solfuzz_private_flatbuffers_h */

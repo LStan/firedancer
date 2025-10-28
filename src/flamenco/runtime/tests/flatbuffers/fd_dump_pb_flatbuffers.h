@@ -1,5 +1,5 @@
-#ifndef HEADER_fd_src_flamenco_runtime_tests_fd_dump_pb_h
-#define HEADER_fd_src_flamenco_runtime_tests_fd_dump_pb_h
+#ifndef HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_dump_pb_flatbuffers_h
+#define HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_dump_pb_flatbuffers_h
 
 /* fd_dump_pb.h provides APIs for dumping syscalls, instructions, transactions, and blocks
    into a digestable and replayable Protobuf message. This is useful for debugging
@@ -209,4 +209,4 @@ fd_dump_elf_to_protobuf( fd_exec_txn_ctx_t * txn_ctx,
 
 FD_PROTOTYPES_END
 
-#endif /* HEADER_fd_src_flamenco_runtime_tests_fd_dump_pb_h */
+#endif /* HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_dump_pb_flatbuffers_h */

@@ -1,6 +1,6 @@
-#include "fd_solfuzz_private.h"
+#include "fd_solfuzz_private_flatbuffers.h"
 #include "../fd_cost_tracker.h"
-#include "fd_txn_harness.h"
+#include "fd_txn_harness_flatbuffers.h"
 #include "../fd_runtime.h"
 #include "../fd_system_ids.h"
 #include "../fd_txn_account.h"

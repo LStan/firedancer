@@ -1,7 +1,7 @@
-#ifndef HEADER_fd_src_flamenco_runtime_tests_fd_txn_harness_h
-#define HEADER_fd_src_flamenco_runtime_tests_fd_txn_harness_h
+#ifndef HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_txn_harness_flatbuffers_h
+#define HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_txn_harness_flatbuffers_h
 
-#include "fd_solfuzz.h"
+#include "fd_solfuzz_flatbuffers.h"
 #include "../../../disco/pack/fd_microblock.h"
 #include "generated/txn.pb.h"
 
@@ -27,4 +27,4 @@ fd_runtime_fuzz_txn_ctx_exec( fd_solfuzz_runner_t *     runner,
 
 FD_PROTOTYPES_END
 
-#endif /* HEADER_fd_src_flamenco_runtime_tests_fd_txn_harness_h */
+#endif /* HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_txn_harness_flatbuffers_h */

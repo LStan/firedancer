@@ -1,7 +1,7 @@
-#include "fd_solfuzz.h"
-#include "fd_solfuzz_private.h"
+#include "fd_solfuzz_flatbuffers.h"
+#include "fd_solfuzz_private_flatbuffers.h"
 #define _GNU_SOURCE
-#include "fd_sol_compat.h"
+#include "fd_sol_compat_flatbuffers.h"
 
 #include "../fd_executor_err.h"
 #include "../../capture/fd_solcap_writer.h"

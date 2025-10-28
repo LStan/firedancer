@@ -1,5 +1,5 @@
-#ifndef HEADER_fd_src_flamenco_runtime_tests_fd_solfuzz_h
-#define HEADER_fd_src_flamenco_runtime_tests_fd_solfuzz_h
+#ifndef HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_solfuzz_flatbuffers_h
+#define HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_solfuzz_flatbuffers_h
 
 /* fd_solfuzz.h provides internal/unstable APIs for executing solfuzz
    inputs.  This API is fully object-oriented and does not use globals
@@ -10,11 +10,11 @@
    - Multi-threaded use
    - Multi-session use */
 
-#include "../../capture/fd_solcap_writer.h"
-#include "../../accdb/fd_accdb_admin.h"
-#include "../../accdb/fd_accdb_user.h"
-#include "../../progcache/fd_progcache_admin.h"
-#include "../../progcache/fd_progcache_user.h"
+#include "../../../capture/fd_solcap_writer.h"
+#include "../../../accdb/fd_accdb_admin.h"
+#include "../../../accdb/fd_accdb_user.h"
+#include "../../../progcache/fd_progcache_admin.h"
+#include "../../../progcache/fd_progcache_user.h"
 
 /* A fd_solfuzz_runner_t object processes solfuzz inputs.  Can be reused
    for different inputs, even of different types.  Single-thread per
@@ -214,4 +214,4 @@ fd_solfuzz_type_run( fd_solfuzz_runner_t * runner,
 
 FD_PROTOTYPES_END
 
-#endif /* HEADER_fd_src_flamenco_runtime_tests_fd_solfuzz_h */
+#endif /* HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_solfuzz_flatbuffers_h */

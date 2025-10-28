@@ -1,10 +1,10 @@
-#ifndef HEADER_fd_src_flamenco_runtime_tests_fd_instr_harness_h
-#define HEADER_fd_src_flamenco_runtime_tests_fd_instr_harness_h
+#ifndef HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_instr_harness_flatbuffers_h
+#define HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_instr_harness_flatbuffers_h
 
 /* fd_instr_harness.h provides APIs for running instruction processor
    tests. */
 
-#include "fd_solfuzz.h"
+#include "fd_solfuzz_flatbuffers.h"
 #include "generated/invoke.pb.h"
 
 FD_PROTOTYPES_BEGIN
@@ -30,4 +30,4 @@ fd_runtime_fuzz_instr_ctx_destroy( fd_solfuzz_runner_t * runner,
 
 FD_PROTOTYPES_END
 
-#endif /* HEADER_fd_src_flamenco_runtime_tests_fd_instr_harness_h */
+#endif /* HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_instr_harness_flatbuffers_h */

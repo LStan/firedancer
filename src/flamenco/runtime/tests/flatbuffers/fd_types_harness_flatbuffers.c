@@ -1,4 +1,4 @@
-#include "fd_solfuzz.h"
+#include "fd_solfuzz_flatbuffers.h"
 #include "../../types/fd_types_yaml.h"
 #include "../../types/fd_types_reflect.h"
 #include <stdio.h>

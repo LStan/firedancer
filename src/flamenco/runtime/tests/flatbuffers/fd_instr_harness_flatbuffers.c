@@ -1,8 +1,8 @@
 #undef FD_SPAD_USE_HANDHOLDING
 #define FD_SPAD_USE_HANDHOLDING 1
 
-#include "fd_solfuzz_private.h"
-#include "fd_instr_harness.h"
+#include "fd_solfuzz_private_flatbuffers.h"
+#include "fd_instr_harness_flatbuffers.h"
 #include "../fd_executor.h"
 #include "../context/fd_exec_txn_ctx.h"
 #include "../program/fd_bpf_loader_program.h"

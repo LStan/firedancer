@@ -1,5 +1,5 @@
-#ifndef HEADER_fd_src_flamenco_runtime_tests_fd_sol_compat_h
-#define HEADER_fd_src_flamenco_runtime_tests_fd_sol_compat_h
+#ifndef HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_sol_compat_flatbuffers_h
+#define HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_sol_compat_flatbuffers_h
 
 /* fd_sol_compat_abi.h provides a public stable ABI exposed in a shared
    library.  Fuzzing / testing engines (such as solfuzz) can use these
@@ -128,4 +128,4 @@ sol_compat_type_execute_v1( uchar *       out,
 
 FD_PROTOTYPES_END
 
-#endif /* HEADER_fd_src_flamenco_runtime_tests_fd_sol_compat_h */
+#endif /* HEADER_fd_src_flamenco_runtime_tests_flatbuffers_fd_sol_compat_flatbuffers_h */

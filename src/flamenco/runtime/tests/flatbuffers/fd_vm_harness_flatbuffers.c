@@ -1,4 +1,4 @@
-#include "fd_instr_harness.h"
+#include "fd_instr_harness_flatbuffers.h"
 #include "../fd_executor.h"
 #include "../fd_system_ids.h"
 #include "../program/fd_bpf_loader_serialization.h"
