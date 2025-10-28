@@ -611,6 +611,15 @@ install_snappy () {
   echo "[+] Successfully installed snappy"
 }
 
+install_flatcc () {
+  echo "[+] Installing flatcc"
+  cd "$PREFIX/git/flatcc"
+  cmake -B build
+  cmake --build build -j
+  cp -r "$PREFIX/git/flatcc/include/flatcc" "$PREFIX/include"
+  echo "[+] Successfully installed flatcc"
+}
+
 install () {
   CC="$(command -v $_CC)"
   cc="$CC"
@@ -639,6 +648,7 @@ install () {
     ( install_bzip2     )
     ( install_snappy    )
     ( install_rocksdb   )
+    ( install_flatcc )
   fi
 
   # Merge lib64 with lib
