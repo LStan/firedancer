@@ -1,6 +1,8 @@
 ifdef FD_HAS_INT128
 ifdef FD_HAS_SECP256K1
 
+CPPFLAGS+=-I opt/git/flatcc/include
+
 $(call add-hdrs,fd_solfuzz.h)
 $(call add-objs,fd_solfuzz fd_solfuzz_exec,fd_flamenco_test)
 
