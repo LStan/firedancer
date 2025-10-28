@@ -37,3 +37,10 @@ else
 fi
 
 ./nanopb/generator/nanopb_generator.py -I ./protosol/proto -L "" -C ./protosol/proto/*.proto -D generated
+
+# Generate flatbuffer headers
+cd ../../../../opt/git/flatcc
+cmake -B build
+cmake --build build -j
+./bin/flatcc -a -I ../../../src/flamenco/runtime/tests/protosol/flatbuffers -r -o ../../../src/flamenco/runtime/tests/generated/ ../../../src/flamenco/runtime/tests/protosol/flatbuffers/*.fbs
+cd -
