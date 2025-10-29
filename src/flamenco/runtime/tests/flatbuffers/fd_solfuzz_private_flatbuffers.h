@@ -4,29 +4,10 @@
 /* fd_solfuzz_private.h contains internal components for the solfuzz
    Protobuf shim. */
 
-#include "fd_solfuzz_flatbuffers.h"
-#include "../../features/fd_features.h"
-#include "../../../ballet/nanopb/pb_encode.h"
-#include "../../../ballet/nanopb/pb_decode.h"
-#include "generated/context.pb.h"
+#include "../fd_solfuzz.h"
+#include "../../../features/fd_features.h"
 
 FD_PROTOTYPES_BEGIN
-
-/* Creates / overwrites an account in funk given an input account state.
-   On success, loads the account into `acc`. Optionally, reject any zero-lamport
-   accounts from being loaded in. */
-int
-fd_runtime_fuzz_load_account( fd_txn_account_t *                acc,
-                              fd_funk_t *                       funk,
-                              fd_funk_txn_xid_t const *         xid,
-                              fd_exec_test_acct_state_t const * state,
-                              uchar                             reject_zero_lamports );
-
-/* Activates features in the runtime given an input feature set. Fails if a passed-in feature
-   is unknown / not supported. */
-int
-fd_runtime_fuzz_restore_features( fd_features_t *                    features,
-                                  fd_exec_test_feature_set_t const * feature_set );
 
 typedef ulong( exec_test_run_fn_t )( fd_solfuzz_runner_t *,
                                      void const *,
