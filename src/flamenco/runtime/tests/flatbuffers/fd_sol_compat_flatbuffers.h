@@ -51,11 +51,11 @@ FD_PROTOTYPES_BEGIN
 //                              uchar const * in,
 //                              ulong         in_sz );
 
-int
-sol_compat_elf_loader_v2( uchar *       out,
-                          ulong *       out_sz,
-                          uchar const * in,
-                          ulong         in_sz );
+// int
+// sol_compat_elf_loader_v2( uchar *       out,
+//                           ulong *       out_sz,
+//                           uchar const * in,
+//                           ulong         in_sz );
 
 // int
 // sol_compat_vm_syscall_execute_v2( uchar *       out,

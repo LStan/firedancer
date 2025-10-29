@@ -246,6 +246,7 @@ sol_compat_cmp_txn( fd_exec_test_txn_result_t *  expected,
   return 1;
 }
 
+/*
 int
 fd_solfuzz_instr_fixture( fd_solfuzz_runner_t * runner,
                           uchar const *         in,
@@ -388,3 +389,4 @@ fd_solfuzz_vm_interp_fixture( fd_solfuzz_runner_t * runner,
   pb_release( &fd_exec_test_syscall_fixture_t_msg, fixture );
   return ok;
 }
+*/
