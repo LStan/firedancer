@@ -134,3 +134,17 @@ fd_solfuzz_pb_elf_loader_run( fd_solfuzz_runner_t * runner,
   *output = elf_effects;
   return actual_end - (ulong) output_buf;
 }
+
+ulong
+fd_solfuzz_fb_elf_loader_run( fd_solfuzz_runner_t * runner,
+                              void const *          input_,
+                              void **               output_,
+                              void *                output_buf,
+                              ulong                 output_bufsz ) {
+  (void)runner;
+  (void)input_;
+  (void)output_;
+  (void)output_buf;
+  (void)output_bufsz;
+  return 0UL;
+}

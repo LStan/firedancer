@@ -15,9 +15,19 @@
 #include "generated/txn.pb.h"
 #include "generated/type.pb.h"
 
+#include "flatbuffers/generated/elf_reader.h"
+#include "flatbuffers/generated/block_reader.h"
+#include "flatbuffers/generated/instr_reader.h"
+#include "flatbuffers/generated/vm_reader.h"
+#include "flatbuffers/generated/txn_reader.h"
+#include "flatbuffers/generated/flatbuffers_common_reader.h"
+
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
+
+#undef ns
+#define SOL_COMPAT_NS(x) FLATBUFFERS_WRAP_NAMESPACE(fd_org_solana_sealevel_v2, x)
 
 static fd_wksp_t *           wksp   = NULL;
 static fd_solfuzz_runner_t * runner = NULL;
@@ -148,7 +158,7 @@ sol_compat_instr_execute_v1( uchar *       out,
   int ok = 0;
   fd_spad_push( runner->spad );
   void * output = NULL;
-  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_instr_run );
+  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_instr_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_instr_effects_t_msg );
   }
@@ -170,7 +180,7 @@ sol_compat_txn_execute_v1( uchar *       out,
   int ok = 0;
   fd_spad_push( runner->spad );
   void * output = NULL;
-  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_txn_run );
+  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_txn_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_txn_result_t_msg );
   }
@@ -192,7 +202,7 @@ sol_compat_block_execute_v1( uchar *       out,
   fd_spad_push( runner->spad );
   int ok = 0;
   void * output = NULL;
-  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_block_run );
+  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_block_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_block_effects_t_msg );
   }
@@ -214,7 +224,7 @@ sol_compat_elf_loader_v1( uchar *       out,
   fd_spad_push( runner->spad );
   int ok = 0;
   void * output = NULL;
-  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_elf_loader_run );
+  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_elf_loader_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_elf_loader_effects_t_msg );
   }
@@ -236,7 +246,7 @@ sol_compat_vm_syscall_execute_v1( uchar *       out,
   fd_spad_push( runner->spad );
   int ok = 0;
   void * output = NULL;
-  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_syscall_run );
+  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_syscall_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_syscall_effects_t_msg );
   }
@@ -258,7 +268,7 @@ sol_compat_vm_interp_v1( uchar *       out,
   fd_spad_push( runner->spad );
   int ok = 0;
   void * output = NULL;
-  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_vm_interp_run );
+  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_vm_interp_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_syscall_effects_t_msg );
   }
@@ -287,3 +297,50 @@ sol_compat_shred_parse_v1( uchar *       out,
     pb_release( &fd_exec_test_shred_binary_t_msg, input );
     return !!sol_compat_encode( out, out_sz, output, &fd_exec_test_accepts_shred_t_msg );
 }
+
+/*
+ * execute_v2
+ */
+
+int
+sol_compat_elf_loader_v2( uchar *       out,
+                          ulong *       out_sz,
+                          uchar const * in,
+                          ulong         in_sz ) {
+                            (void)out;
+                            (void)out_sz;
+                            (void)in;
+                            (void)in_sz;
+  SOL_COMPAT_NS(ELFLoaderCtx_table_t) input = SOL_COMPAT_NS(ELFLoaderCtx_as_root( in ));
+  if( FD_UNLIKELY( !input ) ) return 0;
+
+  FD_SPAD_FRAME_BEGIN( runner->spad ) {
+    int ok = 0;
+    void * output = NULL;
+    fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_fb_elf_loader_run );
+    if( output ) 
+  } FD_SPAD_FRAME_END;
+
+  return 0;
+
+
+
+  // fd_exec_test_elf_loader_ctx_t input[1] = {0};
+  // void * res = sol_compat_decode( &input, in, in_sz, &fd_exec_test_elf_loader_ctx_t_msg );
+  // if( FD_UNLIKELY( !res ) ) return 0;
+
+  // fd_spad_push( runner->spad );
+  // int ok = 0;
+  // void * output = NULL;
+  // fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_elf_loader_run );
+  // if( output ) {
+  //   ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_elf_loader_effects_t_msg );
+  // }
+  // fd_spad_pop( runner->spad );
+
+  // pb_release( &fd_exec_test_elf_loader_ctx_t_msg, input );
+  // return ok;
+}
+
+#undef SOL_COMPAT_NS
+

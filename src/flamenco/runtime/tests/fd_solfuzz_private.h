@@ -35,10 +35,10 @@ typedef ulong( exec_test_run_fn_t )( fd_solfuzz_runner_t *,
                                      ulong );
 
 static inline void
-fd_solfuzz_pb_execute_wrapper( fd_solfuzz_runner_t * runner,
-                               void *                input,
-                               void **               output,
-                               exec_test_run_fn_t *  exec_test_run_fn ) {
+fd_solfuzz_execute_wrapper( fd_solfuzz_runner_t * runner,
+                            void *                input,
+                            void **               output,
+                            exec_test_run_fn_t *  exec_test_run_fn ) {
 
   ulong out_bufsz = 100000000;  /* 100 MB */
   void * out0 = fd_spad_alloc( runner->spad, 1UL, out_bufsz );
@@ -48,7 +48,6 @@ fd_solfuzz_pb_execute_wrapper( fd_solfuzz_runner_t * runner,
   if( FD_UNLIKELY( !out_used ) ) {
     *output = NULL;
   }
-
 }
 
 /* Utils */
