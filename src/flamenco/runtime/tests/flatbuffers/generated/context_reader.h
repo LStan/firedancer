@@ -211,7 +211,7 @@ __flatbuffers_offset_vec_at(fd_org_solana_sealevel_v2_FeatureSet_table_t, vec, i
 __flatbuffers_table_as_root(fd_org_solana_sealevel_v2_FeatureSet)
 
 __flatbuffers_define_vector_field(0, fd_org_solana_sealevel_v2_FeatureSet, features, flatbuffers_uint64_vec_t, 0)
-~
+
 struct fd_org_solana_sealevel_v2_Account_table { uint8_t unused__; };
 
 static inline size_t fd_org_solana_sealevel_v2_Account_vec_len(fd_org_solana_sealevel_v2_Account_vec_t vec)
