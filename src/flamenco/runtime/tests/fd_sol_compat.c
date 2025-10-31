@@ -298,8 +298,8 @@ sol_compat_shred_parse_v1( uchar *       out,
 /*
  * execute_v2
    Unlike sol_compat_execute_v1 APIs, v2 APIs use flatbuffers for
-   zero-copy decoding. Returns SOL_COMPAT_SUCCESS on success and
-   SOL_COMPAT_FAILURE on failure.
+   zero-copy decoding. Returns SOL_COMPAT_V2_SUCCESS on success and
+   SOL_COMPAT_V2_FAILURE on failure.
 
    out: output buffer
    out_sz: output buffer size
@@ -323,13 +323,13 @@ sol_compat_elf_loader_v2( uchar *            out,
   if( FD_UNLIKELY( !input ) ) return 0;
 
   int err = fd_solfuzz_fb_execute_wrapper( runner, input, fd_solfuzz_fb_elf_loader_run );
-  if( FD_UNLIKELY( err==SOL_COMPAT_FAILURE ) ) return err;
+  if( FD_UNLIKELY( err==SOL_COMPAT_V2_FAILURE ) ) return err;
 
   ulong buffer_sz = flatcc_builder_get_buffer_size( runner->fb_builder );
   flatcc_builder_copy_buffer( runner->fb_builder, out, buffer_sz );
   *out_sz = buffer_sz;
 
-  return SOL_COMPAT_SUCCESS;
+  return SOL_COMPAT_V2_SUCCESS;
 
 
 

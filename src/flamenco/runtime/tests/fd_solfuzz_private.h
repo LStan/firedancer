@@ -61,7 +61,7 @@ fd_solfuzz_pb_execute_wrapper( fd_solfuzz_runner_t *   runner,
 
 typedef int( exec_test_run_fb_fn_t )( fd_solfuzz_runner_t *, void const * );
 
-/* Returns SOL_COMPAT_SUCCESS on success and SOL_COMPAT_FAILURE on
+/* Returns SOL_COMPAT_V2_SUCCESS on success and SOL_COMPAT_V2_FAILURE on
    failure */
 static inline int
 fd_solfuzz_fb_execute_wrapper( fd_solfuzz_runner_t *   runner,
