@@ -36,7 +36,7 @@ typedef ulong( exec_test_run_fn_t )( fd_solfuzz_runner_t *,
 
 static inline void
 fd_solfuzz_execute_wrapper( fd_solfuzz_runner_t * runner,
-                            void *                input,
+                            void const *          input,
                             void **               output,
                             exec_test_run_fn_t *  exec_test_run_fn ) {
 

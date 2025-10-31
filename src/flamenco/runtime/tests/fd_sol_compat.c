@@ -318,7 +318,9 @@ sol_compat_elf_loader_v2( uchar *       out,
     int ok = 0;
     void * output = NULL;
     fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_fb_elf_loader_run );
-    if( output ) 
+    if( output ) {
+      
+    }
   } FD_SPAD_FRAME_END;
 
   return 0;
