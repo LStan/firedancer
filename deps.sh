@@ -614,9 +614,12 @@ install_snappy () {
 install_flatcc () {
   echo "[+] Installing flatcc"
   cd "$PREFIX/git/flatcc"
-  cmake -B build
+  cmake -B build \
+    -DCMAKE_POSITION_INDEPENDENT_CODE=ON 
   cmake --build build -j
   cp -r "$PREFIX/git/flatcc/include/flatcc" "$PREFIX/include"
+  cp "$PREFIX/git/flatcc/lib/libflatcc.a" "$PREFIX/lib"
+  cp "$PREFIX/git/flatcc/lib/libflatccrt.a" "$PREFIX/lib"
   echo "[+] Successfully installed flatcc"
 }
 
