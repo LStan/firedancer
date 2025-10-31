@@ -1,3 +1,4 @@
+#include "fd_solfuzz_private.h"
 #include "generated/context.pb.h"
 #include "../fd_acc_mgr.h"
 #include "../../features/fd_features.h"
@@ -55,6 +56,23 @@ fd_solfuzz_pb_load_account( fd_txn_account_t *                acc,
 int
 fd_solfuzz_pb_restore_features( fd_features_t *                    features,
                                 fd_exec_test_feature_set_t const * feature_set ) {
+  fd_features_disable_all( features );
+  for( ulong j=0UL; j < feature_set->features_count; j++ ) {
+    ulong                   prefix = feature_set->features[j];
+    fd_feature_id_t const * id     = fd_feature_id_query( prefix );
+    if( FD_UNLIKELY( !id ) ) {
+      FD_LOG_WARNING(( "unsupported feature ID 0x%016lx", prefix ));
+      return 0;
+    }
+    /* Enabled since genesis */
+    fd_features_set( features, id, 0UL );
+  }
+  return 1;
+}
+
+int
+fd_solfuzz_fb_restore_features( fd_features_t *                    features,
+                                SOL_COMPAT_NS(FeatureSet_table_t)  feature_set ) {
   fd_features_disable_all( features );
   for( ulong j=0UL; j < feature_set->features_count; j++ ) {
     ulong                   prefix = feature_set->features[j];

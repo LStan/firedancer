@@ -26,9 +26,6 @@
 #include <errno.h>
 #include <stdio.h>
 
-#undef ns
-#define SOL_COMPAT_NS(x) FLATBUFFERS_WRAP_NAMESPACE(fd_org_solana_sealevel_v2, x)
-
 static fd_wksp_t *           wksp   = NULL;
 static fd_solfuzz_runner_t * runner = NULL;
 
@@ -158,7 +155,7 @@ sol_compat_instr_execute_v1( uchar *       out,
   int ok = 0;
   fd_spad_push( runner->spad );
   void * output = NULL;
-  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_instr_run );
+  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_instr_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_instr_effects_t_msg );
   }
@@ -180,7 +177,7 @@ sol_compat_txn_execute_v1( uchar *       out,
   int ok = 0;
   fd_spad_push( runner->spad );
   void * output = NULL;
-  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_txn_run );
+  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_txn_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_txn_result_t_msg );
   }
@@ -202,7 +199,7 @@ sol_compat_block_execute_v1( uchar *       out,
   fd_spad_push( runner->spad );
   int ok = 0;
   void * output = NULL;
-  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_block_run );
+  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_block_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_block_effects_t_msg );
   }
@@ -224,7 +221,7 @@ sol_compat_elf_loader_v1( uchar *       out,
   fd_spad_push( runner->spad );
   int ok = 0;
   void * output = NULL;
-  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_elf_loader_run );
+  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_elf_loader_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_elf_loader_effects_t_msg );
   }
@@ -246,7 +243,7 @@ sol_compat_vm_syscall_execute_v1( uchar *       out,
   fd_spad_push( runner->spad );
   int ok = 0;
   void * output = NULL;
-  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_syscall_run );
+  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_syscall_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_syscall_effects_t_msg );
   }
@@ -268,7 +265,7 @@ sol_compat_vm_interp_v1( uchar *       out,
   fd_spad_push( runner->spad );
   int ok = 0;
   void * output = NULL;
-  fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_vm_interp_run );
+  fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_vm_interp_run );
   if( output ) {
     ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_syscall_effects_t_msg );
   }
@@ -300,30 +297,39 @@ sol_compat_shred_parse_v1( uchar *       out,
 
 /*
  * execute_v2
+   Unlike sol_compat_execute_v1 APIs, v2 APIs use flatbuffers for
+   zero-copy decoding. Returns SOL_COMPAT_SUCCESS on success and
+   SOL_COMPAT_FAILURE on failure.
+
+   out: output buffer
+   out_sz: output buffer size
+   in: input buffer
+   in_sz: input buffer size (unused)
+
+   Since flatbuffers utilizes zero-copy decoding, the v2 API does not
+   require an input buffer size. Therefore, it is the caller's
+   responsibility to ensure the input buffer is well-formed (preferably
+   using a call to _verify_as_root) to avoid any OOB reads.
+
+   TODO: Make sol_compat_v2 APIs infallible???
  */
 
 int
-sol_compat_elf_loader_v2( uchar *       out,
-                          ulong *       out_sz,
-                          uchar const * in,
-                          ulong         in_sz ) {
-                            (void)out;
-                            (void)out_sz;
-                            (void)in;
-                            (void)in_sz;
+sol_compat_elf_loader_v2( uchar *            out,
+                          ulong *            out_sz,
+                          uchar const *      in,
+                          ulong FD_FN_UNUSED in_sz ) {
   SOL_COMPAT_NS(ELFLoaderCtx_table_t) input = SOL_COMPAT_NS(ELFLoaderCtx_as_root( in ));
   if( FD_UNLIKELY( !input ) ) return 0;
 
-  FD_SPAD_FRAME_BEGIN( runner->spad ) {
-    int ok = 0;
-    void * output = NULL;
-    fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_fb_elf_loader_run );
-    if( output ) {
-      
-    }
-  } FD_SPAD_FRAME_END;
+  int err = fd_solfuzz_fb_execute_wrapper( runner, input, fd_solfuzz_fb_elf_loader_run );
+  if( FD_UNLIKELY( err==SOL_COMPAT_FAILURE ) ) return err;
 
-  return 0;
+  ulong buffer_sz = flatcc_builder_get_buffer_size( runner->fb_builder );
+  flatcc_builder_copy_buffer( runner->fb_builder, out, buffer_sz );
+  *out_sz = buffer_sz;
+
+  return SOL_COMPAT_SUCCESS;
 
 
 
@@ -334,7 +340,7 @@ sol_compat_elf_loader_v2( uchar *       out,
   // fd_spad_push( runner->spad );
   // int ok = 0;
   // void * output = NULL;
-  // fd_solfuzz_execute_wrapper( runner, input, &output, fd_solfuzz_pb_elf_loader_run );
+  // fd_solfuzz_pb_execute_wrapper( runner, input, &output, fd_solfuzz_pb_elf_loader_run );
   // if( output ) {
   //   ok = !!sol_compat_encode( out, out_sz, output, &fd_exec_test_elf_loader_effects_t_msg );
   // }
@@ -343,6 +349,3 @@ sol_compat_elf_loader_v2( uchar *       out,
   // pb_release( &fd_exec_test_elf_loader_ctx_t_msg, input );
   // return ok;
 }
-
-#undef SOL_COMPAT_NS
-

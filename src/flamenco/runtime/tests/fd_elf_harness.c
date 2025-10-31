@@ -1,10 +1,13 @@
 #include "fd_solfuzz.h"
 #include "fd_solfuzz_private.h"
+#include "flatbuffers/generated/flatbuffers_common_reader.h"
 #include "generated/elf.pb.h"
 #include "../../../ballet/sbpf/fd_sbpf_loader.h"
 #include "../program/fd_bpf_loader_program.h"
 #include "../../vm/fd_vm_base.h"
 #include "../../progcache/fd_prog_load.h"
+
+#include "flatbuffers/generated/elf_reader.h"
 
 #define SORT_NAME        sort_ulong
 #define SORT_KEY_T       ulong
@@ -135,16 +138,17 @@ fd_solfuzz_pb_elf_loader_run( fd_solfuzz_runner_t * runner,
   return actual_end - (ulong) output_buf;
 }
 
-ulong
+int
 fd_solfuzz_fb_elf_loader_run( fd_solfuzz_runner_t * runner,
-                              void const *          input_,
-                              void **               output_,
-                              void *                output_buf,
-                              ulong                 output_bufsz ) {
-  (void)runner;
-  (void)input_;
-  (void)output_;
-  (void)output_buf;
-  (void)output_bufsz;
+                              void const *          input_ ) {
+  SOL_COMPAT_NS(ELFLoaderCtx_table_t) input = fd_type_pun_const( input_ );
+
+  fd_spad_t *             spad    = runner->spad;
+  flatbuffers_uint8_vec_t elf_bin = SOL_COMPAT_NS(ELFLoaderCtx_elf_data( input ));
+  ulong                   elf_sz  = flatbuffers_uint8_vec_len( elf_bin );
+
+  fd_sbpf_elf_info_t info;
+
+
   return 0UL;
 }

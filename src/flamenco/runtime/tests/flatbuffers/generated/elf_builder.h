@@ -23,11 +23,6 @@
 #define flatbuffers_extension "bin"
 #endif
 
-static const flatbuffers_voffset_t __fd_org_solana_sealevel_v2_ELFBinary_required[] = { 0, 0 };
-typedef flatbuffers_ref_t fd_org_solana_sealevel_v2_ELFBinary_ref_t;
-static fd_org_solana_sealevel_v2_ELFBinary_ref_t fd_org_solana_sealevel_v2_ELFBinary_clone(flatbuffers_builder_t *B, fd_org_solana_sealevel_v2_ELFBinary_table_t t);
-__flatbuffers_build_table(flatbuffers_, fd_org_solana_sealevel_v2_ELFBinary, 1)
-
 static const flatbuffers_voffset_t __fd_org_solana_sealevel_v2_ELFLoaderCtx_required[] = { 0, 0 };
 typedef flatbuffers_ref_t fd_org_solana_sealevel_v2_ELFLoaderCtx_ref_t;
 static fd_org_solana_sealevel_v2_ELFLoaderCtx_ref_t fd_org_solana_sealevel_v2_ELFLoaderCtx_clone(flatbuffers_builder_t *B, fd_org_solana_sealevel_v2_ELFLoaderCtx_table_t t);
@@ -43,12 +38,7 @@ typedef flatbuffers_ref_t fd_org_solana_sealevel_v2_ELFLoaderFixture_ref_t;
 static fd_org_solana_sealevel_v2_ELFLoaderFixture_ref_t fd_org_solana_sealevel_v2_ELFLoaderFixture_clone(flatbuffers_builder_t *B, fd_org_solana_sealevel_v2_ELFLoaderFixture_table_t t);
 __flatbuffers_build_table(flatbuffers_, fd_org_solana_sealevel_v2_ELFLoaderFixture, 3)
 
-#define __fd_org_solana_sealevel_v2_ELFBinary_formal_args , flatbuffers_uint8_vec_ref_t v0
-#define __fd_org_solana_sealevel_v2_ELFBinary_call_args , v0
-static inline fd_org_solana_sealevel_v2_ELFBinary_ref_t fd_org_solana_sealevel_v2_ELFBinary_create(flatbuffers_builder_t *B __fd_org_solana_sealevel_v2_ELFBinary_formal_args);
-__flatbuffers_build_table_prolog(flatbuffers_, fd_org_solana_sealevel_v2_ELFBinary, fd_org_solana_sealevel_v2_ELFBinary_file_identifier, fd_org_solana_sealevel_v2_ELFBinary_type_identifier)
-
-#define __fd_org_solana_sealevel_v2_ELFLoaderCtx_formal_args , fd_org_solana_sealevel_v2_ELFBinary_ref_t v0, fd_org_solana_sealevel_v2_FeatureSet_ref_t v1, flatbuffers_bool_t v2
+#define __fd_org_solana_sealevel_v2_ELFLoaderCtx_formal_args , flatbuffers_uint8_vec_ref_t v0, fd_org_solana_sealevel_v2_FeatureSet_ref_t v1, flatbuffers_bool_t v2
 #define __fd_org_solana_sealevel_v2_ELFLoaderCtx_call_args , v0, v1, v2
 static inline fd_org_solana_sealevel_v2_ELFLoaderCtx_ref_t fd_org_solana_sealevel_v2_ELFLoaderCtx_create(flatbuffers_builder_t *B __fd_org_solana_sealevel_v2_ELFLoaderCtx_formal_args);
 __flatbuffers_build_table_prolog(flatbuffers_, fd_org_solana_sealevel_v2_ELFLoaderCtx, fd_org_solana_sealevel_v2_ELFLoaderCtx_file_identifier, fd_org_solana_sealevel_v2_ELFLoaderCtx_type_identifier)
@@ -67,35 +57,14 @@ __flatbuffers_build_table_prolog(flatbuffers_, fd_org_solana_sealevel_v2_ELFLoad
 static inline fd_org_solana_sealevel_v2_ELFLoaderFixture_ref_t fd_org_solana_sealevel_v2_ELFLoaderFixture_create(flatbuffers_builder_t *B __fd_org_solana_sealevel_v2_ELFLoaderFixture_formal_args);
 __flatbuffers_build_table_prolog(flatbuffers_, fd_org_solana_sealevel_v2_ELFLoaderFixture, fd_org_solana_sealevel_v2_ELFLoaderFixture_file_identifier, fd_org_solana_sealevel_v2_ELFLoaderFixture_type_identifier)
 
-__flatbuffers_build_vector_field(0, flatbuffers_, fd_org_solana_sealevel_v2_ELFBinary_data, flatbuffers_uint8, uint8_t, fd_org_solana_sealevel_v2_ELFBinary)
-
-static inline fd_org_solana_sealevel_v2_ELFBinary_ref_t fd_org_solana_sealevel_v2_ELFBinary_create(flatbuffers_builder_t *B __fd_org_solana_sealevel_v2_ELFBinary_formal_args)
-{
-    if (fd_org_solana_sealevel_v2_ELFBinary_start(B)
-        || fd_org_solana_sealevel_v2_ELFBinary_data_add(B, v0)) {
-        return 0;
-    }
-    return fd_org_solana_sealevel_v2_ELFBinary_end(B);
-}
-
-static fd_org_solana_sealevel_v2_ELFBinary_ref_t fd_org_solana_sealevel_v2_ELFBinary_clone(flatbuffers_builder_t *B, fd_org_solana_sealevel_v2_ELFBinary_table_t t)
-{
-    __flatbuffers_memoize_begin(B, t);
-    if (fd_org_solana_sealevel_v2_ELFBinary_start(B)
-        || fd_org_solana_sealevel_v2_ELFBinary_data_pick(B, t)) {
-        return 0;
-    }
-    __flatbuffers_memoize_end(B, t, fd_org_solana_sealevel_v2_ELFBinary_end(B));
-}
-
-__flatbuffers_build_table_field(0, flatbuffers_, fd_org_solana_sealevel_v2_ELFLoaderCtx_elf, fd_org_solana_sealevel_v2_ELFBinary, fd_org_solana_sealevel_v2_ELFLoaderCtx)
+__flatbuffers_build_vector_field(0, flatbuffers_, fd_org_solana_sealevel_v2_ELFLoaderCtx_elf_data, flatbuffers_uint8, uint8_t, fd_org_solana_sealevel_v2_ELFLoaderCtx)
 __flatbuffers_build_table_field(1, flatbuffers_, fd_org_solana_sealevel_v2_ELFLoaderCtx_features, fd_org_solana_sealevel_v2_FeatureSet, fd_org_solana_sealevel_v2_ELFLoaderCtx)
 __flatbuffers_build_scalar_field(2, flatbuffers_, fd_org_solana_sealevel_v2_ELFLoaderCtx_deploy_checks, flatbuffers_bool, flatbuffers_bool_t, 1, 1, UINT8_C(0), fd_org_solana_sealevel_v2_ELFLoaderCtx)
 
 static inline fd_org_solana_sealevel_v2_ELFLoaderCtx_ref_t fd_org_solana_sealevel_v2_ELFLoaderCtx_create(flatbuffers_builder_t *B __fd_org_solana_sealevel_v2_ELFLoaderCtx_formal_args)
 {
     if (fd_org_solana_sealevel_v2_ELFLoaderCtx_start(B)
-        || fd_org_solana_sealevel_v2_ELFLoaderCtx_elf_add(B, v0)
+        || fd_org_solana_sealevel_v2_ELFLoaderCtx_elf_data_add(B, v0)
         || fd_org_solana_sealevel_v2_ELFLoaderCtx_features_add(B, v1)
         || fd_org_solana_sealevel_v2_ELFLoaderCtx_deploy_checks_add(B, v2)) {
         return 0;
@@ -107,7 +76,7 @@ static fd_org_solana_sealevel_v2_ELFLoaderCtx_ref_t fd_org_solana_sealevel_v2_EL
 {
     __flatbuffers_memoize_begin(B, t);
     if (fd_org_solana_sealevel_v2_ELFLoaderCtx_start(B)
-        || fd_org_solana_sealevel_v2_ELFLoaderCtx_elf_pick(B, t)
+        || fd_org_solana_sealevel_v2_ELFLoaderCtx_elf_data_pick(B, t)
         || fd_org_solana_sealevel_v2_ELFLoaderCtx_features_pick(B, t)
         || fd_org_solana_sealevel_v2_ELFLoaderCtx_deploy_checks_pick(B, t)) {
         return 0;

@@ -22,6 +22,9 @@
 
 FD_PROTOTYPES_BEGIN
 
+#define SOL_COMPAT_SUCCESS (0)
+#define SOL_COMPAT_FAILURE (-1)
+
 /* sol_compat_init installs a new solfuzz execution context into the
    current process.  Under the hood, acquires some demand-paged memory
    (with transparent huge page hint), and initializes some reusable data

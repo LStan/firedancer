@@ -26,17 +26,18 @@ else
   cd ..
 fi
 
-# # Fetch protosol at specified tag/branch
-# if [ ! -d protosol ]; then
-#     git clone --depth=1 --branch "$PROTO_VERSION" https://github.com/firedancer-io/protosol.git
-# else
-#     cd protosol
-#     git fetch --tags
-#     git checkout "$PROTO_VERSION"
-#     cd ..
-# fi
+# Fetch protosol at specified tag/branch
+if [ ! -d protosol ]; then
+    git clone --depth=1 --branch "$PROTO_VERSION" https://github.com/firedancer-io/protosol.git
+else
+    cd protosol
+    git fetch --tags
+    git checkout "$PROTO_VERSION"
+    cd ..
+fi
 
 ./nanopb/generator/nanopb_generator.py -I ./protosol/proto -L "" -C ./protosol/proto/*.proto -D generated
 
 # Generate flatbuffer headers
+rm flatbuffers/generated/*
 ../../../../opt/git/flatcc/bin/flatcc --prefix=fd_ -a -I protosol/flatbuffers -r -o flatbuffers/generated/ protosol/flatbuffers/*.fbs

@@ -10,14 +10,20 @@
 #include "../../../ballet/nanopb/pb_decode.h"
 #include "generated/context.pb.h"
 
+#include "flatcc/flatcc_builder.h"
+#include "flatbuffers/generated/context_reader.h"
+
 FD_PROTOTYPES_BEGIN
+
+#undef ns
+#define SOL_COMPAT_NS(x) FLATBUFFERS_WRAP_NAMESPACE(fd_org_solana_sealevel_v2, x)
 
 /* Creates / overwrites an account in funk given an input account state.
    On success, loads the account into acc.  Optionally, reject any
    zero-lamport accounts from being loaded in. */
 int
 fd_solfuzz_pb_load_account( fd_txn_account_t *                acc,
-                            fd_funk_t *                       funk,
+                            fd_accdb_user_t *                 accdb,
                             fd_funk_txn_xid_t const *         xid,
                             fd_exec_test_acct_state_t const * state,
                             uchar                             reject_zero_lamports );
@@ -28,18 +34,21 @@ int
 fd_solfuzz_pb_restore_features( fd_features_t *                    features,
                                 fd_exec_test_feature_set_t const * feature_set );
 
-typedef ulong( exec_test_run_fn_t )( fd_solfuzz_runner_t *,
-                                     void const *,
-                                     void **,
-                                     void *,
-                                     ulong );
+int
+fd_solfuzz_fb_restore_features( fd_features_t *                   features,
+                                SOL_COMPAT_NS(FeatureSet_table_t) feature_set );
+
+typedef ulong( exec_test_run_pb_fn_t )( fd_solfuzz_runner_t *,
+                                        void const *,
+                                        void **,
+                                        void *,
+                                        ulong );
 
 static inline void
-fd_solfuzz_execute_wrapper( fd_solfuzz_runner_t * runner,
-                            void const *          input,
-                            void **               output,
-                            exec_test_run_fn_t *  exec_test_run_fn ) {
-
+fd_solfuzz_pb_execute_wrapper( fd_solfuzz_runner_t *   runner,
+                               void const *            input,
+                               void **                 output,
+                               exec_test_run_pb_fn_t * exec_test_run_fn ) {
   ulong out_bufsz = 100000000;  /* 100 MB */
   void * out0 = fd_spad_alloc( runner->spad, 1UL, out_bufsz );
   FD_TEST( out_bufsz <= fd_spad_alloc_max( runner->spad, 1UL ) );
@@ -48,6 +57,20 @@ fd_solfuzz_execute_wrapper( fd_solfuzz_runner_t * runner,
   if( FD_UNLIKELY( !out_used ) ) {
     *output = NULL;
   }
+}
+
+typedef int( exec_test_run_fb_fn_t )( fd_solfuzz_runner_t *, void const * );
+
+/* Returns SOL_COMPAT_SUCCESS on success and SOL_COMPAT_FAILURE on
+   failure */
+static inline int
+fd_solfuzz_fb_execute_wrapper( fd_solfuzz_runner_t *   runner,
+                               void const *            input,
+                               exec_test_run_fb_fn_t * exec_test_run_fn ) {
+FD_SPAD_FRAME_BEGIN( runner->spad ) {
+  flatcc_builder_reset( runner->fb_builder );
+  return exec_test_run_fn( runner, input );
+} FD_SPAD_FRAME_END;
 }
 
 /* Utils */
